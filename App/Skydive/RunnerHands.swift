@@ -1,0 +1,141 @@
+import Foundation
+
+/// The phone as the session sees it, driven through the runner. Sizes and points are in screen points.
+@MainActor
+final class RunnerHands: SkydiveDevice {
+    private let client: RunnerClient
+    private(set) var width: Int
+    private(set) var height: Int
+    var onBanner: (String) -> Void = { _ in }
+    /// The runner stopped answering.
+    var onLost: () -> Void = {}
+
+    private var turn = 0
+    /// A press can't stay down between runner calls: it is recorded and played back whole on release.
+    private var held: (startNs: Int64, points: [[Double]])?
+
+    init(client: RunnerClient, width: Double, height: Double) {
+        self.client = client
+        self.width = Int(width.rounded())
+        self.height = Int(height.rounded())
+    }
+
+    func resize(width: Double, height: Double) {
+        self.width = Int(width.rounded())
+        self.height = Int(height.rounded())
+    }
+
+    func canControl() -> Bool { true }
+
+    func pointer(_ x: Float, _ y: Float, press: Bool) {}
+
+    func banner(_ text: String) { onBanner(text) }
+
+    func interrupted() {
+        turn += 1
+        held = nil
+    }
+
+    func tap(_ x: Float, _ y: Float, holdMs: Int64, done: @escaping (Outcome) -> Void) {
+        run(done) { try await $0.path([[Double(x), Double(y), 0], [Double(x), Double(y), Double(holdMs) / 1000]]) }
+    }
+
+    func touchDown(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void) {
+        held = (uptimeNs(), [[Double(x), Double(y), 0]])
+        done(.done)
+    }
+
+    func touchMove(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void) {
+        guard let h = held else { return done(.refused) }
+        held = (h.startNs, h.points + [[Double(x), Double(y), seconds(since: h.startNs)]])
+        done(.done)
+    }
+
+    func touchUp(done: @escaping (Outcome) -> Void) {
+        guard let h = held, let last = h.points.last else { return done(.refused) }
+        held = nil
+        let end = max(seconds(since: h.startNs), last[2] + 0.05)
+        run(done) { try await $0.path(h.points + [[last[0], last[1], end]]) }
+    }
+
+    func touchCancel() { held = nil }
+
+    /// A swipe that stops before lifting, so content moves by the distance instead of flinging.
+    func swipe(_ x1: Float, _ y1: Float, _ x2: Float, _ y2: Float, done: @escaping (Outcome) -> Void) {
+        let w = Double(width)
+        let h = Double(height)
+        // Keep clear of the edges, where swipes become system gestures.
+        let top = h * 0.06, bottom = h * 0.92, left = w * 0.04, right = w * 0.96
+        var sx = Double(x1), sy = Double(y1), ex = Double(x2), ey = Double(y2)
+        func shift(_ lo: Double, _ hi: Double, _ a: Double, _ b: Double) -> Double {
+            if min(a, b) < lo { return lo - min(a, b) }
+            if max(a, b) > hi { return hi - max(a, b) }
+            return 0
+        }
+        let dy = shift(top, bottom, sy, ey), dx = shift(left, right, sx, ex)
+        sy += dy; ey += dy; sx += dx; ex += dx
+        // The first few points of movement start the scroll without moving content.
+        let length = hypot(ex - sx, ey - sy)
+        if length > 0 {
+            let extra = Self.slop / length
+            sx = min(max(sx - (ex - sx) * extra, left), right)
+            sy = min(max(sy - (ey - sy) * extra, top), bottom)
+        }
+        let move = min(max(hypot(ex - sx, ey - sy) / 0.8, 180), 600) / 1000
+        let path: [[Double]] = [[sx, sy, 0], [(sx + ex) / 2, (sy + ey) / 2, move / 2], [ex, ey, move], [ex, ey, move + 0.16]]
+        run(done) { try await $0.path(path) }
+    }
+
+    func type(_ text: String, done: @escaping (Outcome) -> Void) {
+        run(done) { try await $0.type(text) }
+    }
+
+    func key(_ chord: KeyChord, done: @escaping (Outcome) -> Void) {
+        let w = Double(width), h = Double(height)
+        if let text = chord.typed { return type(text, done: done) }
+        switch chord.key {
+        case "go_home":
+            run(done) { try await $0.home() }
+        case "back":
+            run(done) { try await $0.path([[1, h * 0.5, 0], [w * 0.35, h * 0.5, 0.12], [w * 0.75, h * 0.5, 0.25]]) }
+        case "recents":
+            run(done) { try await $0.path([[w / 2, h - 2, 0], [w / 2, h * 0.75, 0.25], [w / 2, h * 0.6, 0.5], [w / 2, h * 0.6, 1.1]]) }
+        case "spotlight":
+            let at = turn
+            run(done) { [self] client in
+                try await client.home()
+                try await Task.sleep(nanoseconds: 700_000_000)
+                if turn != at { throw CancellationError() }
+                try await client.path([[w / 2, h * 0.4, 0], [w / 2, h * 0.55, 0.15], [w / 2, h * 0.65, 0.3]])
+            }
+        default:
+            if chord.plain, let typed = Self.plainKeys[chord.key] { return type(typed, done: done) }
+            var mods: [String] = []
+            if chord.cmd || chord.ctrl { mods.append("cmd") }
+            if chord.alt { mods.append("alt") }
+            if chord.shift { mods.append("shift") }
+            run(done) { try await $0.key(chord.key, modifiers: mods) }
+        }
+    }
+
+    /// Keys a plain keystroke types as text, which works with the on-screen keyboard too.
+    private static let plainKeys = ["enter": "\n", "backspace": "\u{8}", "tab": "\t", "space": " "]
+    private static let slop = 8.0
+
+    private func seconds(since startNs: Int64) -> Double { Double(uptimeNs() - startNs) / 1e9 }
+
+    private func run(_ done: @escaping (Outcome) -> Void, _ work: @escaping @MainActor (RunnerClient) async throws -> Void) {
+        let client = client
+        Task { @MainActor in
+            do {
+                try await work(client)
+                done(.done)
+            } catch RunnerClient.Failure.rejected {
+                done(.invalid)
+            } catch {
+                done(.refused)
+                if !(error is CancellationError) { onLost() }
+            }
+        }
+    }
+}

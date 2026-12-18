@@ -1,0 +1,463 @@
+@testable import Skydive
+import XCTest
+
+@MainActor
+private final class Rig: SkydiveDevice, SkydiveLink {
+    static let ms: Int64 = 1_000_000
+
+    final class Timer {
+        let at: Int64
+        let block: () -> Void
+        var cancelled = false
+
+        init(at: Int64, block: @escaping () -> Void) {
+            self.at = at
+            self.block = block
+        }
+    }
+
+    var now: Int64 = 1_000 * ms
+    var sent: [JSON] = []
+    var actions: [String] = []
+    var timers: [Timer] = []
+    var activations = 0
+    var endedWith: (String?, Bool)?
+    var controllable = true
+    var interrupts = 0
+    var logs: [String] = []
+    var frames = 0
+    var deferDown = false
+    var pendingDown: (() -> Void)?
+    var down = false
+    var deferKeys = false
+    var pendingKey: (() -> Void)?
+    let pictures = Pictures(settleNs: 0)
+    private var ids = 0
+    private var batch = 0
+    private let voice: Bool
+    private(set) lazy var session = SkydiveSession(voice: voice, sessionId: "sess", pictures: pictures, device: self, link: self) { [unowned self] in
+        defer { ids += 1 }
+        return "e\(ids)"
+    }
+
+    init(voice: Bool = true) {
+        self.voice = voice
+    }
+
+    // MARK: Device
+
+    let width = 1080
+    let height = 2316
+    func canControl() -> Bool { controllable }
+    func pointer(_ x: Float, _ y: Float, press: Bool) {}
+
+    func tap(_ x: Float, _ y: Float, holdMs: Int64, done: @escaping (Outcome) -> Void) {
+        actions.append("tap \(Int(x)),\(Int(y)) \(holdMs)")
+        now += holdMs * Self.ms
+        done(.done)
+    }
+
+    func touchDown(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void) {
+        down = true
+        actions.append("down \(Int(x)),\(Int(y))")
+        if deferDown { pendingDown = { done(.done) } } else { done(.done) }
+    }
+
+    func touchMove(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void) {
+        actions.append("move \(Int(x)),\(Int(y))")
+        done(.done)
+    }
+
+    func touchUp(done: @escaping (Outcome) -> Void) {
+        down = false
+        actions.append("up")
+        done(.done)
+    }
+
+    func touchCancel() {
+        guard down else { return }
+        down = false
+        actions.append("cancel")
+    }
+
+    func swipe(_ x1: Float, _ y1: Float, _ x2: Float, _ y2: Float, done: @escaping (Outcome) -> Void) {
+        actions.append("swipe \(Int(x1)),\(Int(y1))->\(Int(x2)),\(Int(y2))")
+        done(.done)
+    }
+
+    func type(_ text: String, done: @escaping (Outcome) -> Void) {
+        actions.append("type \(text)")
+        done(.done)
+    }
+
+    func key(_ chord: KeyChord, done: @escaping (Outcome) -> Void) {
+        actions.append("key \(chord)")
+        if deferKeys { pendingKey = { done(.done) } } else { done(.done) }
+    }
+
+    func banner(_ text: String) { actions.append("banner \(text)") }
+    func interrupted() { interrupts += 1 }
+
+    // MARK: Link
+
+    func send(_ message: JSON) -> Bool {
+        sent.append(message)
+        return true
+    }
+
+    func activated() { activations += 1 }
+    func ended(_ message: String?, accessDenied: Bool) { endedWith = (message, accessDenied) }
+    func nowNs() -> Int64 { now }
+
+    func after(_ ms: Int64, _ block: @escaping () -> Void) -> () -> Void {
+        let t = Timer(at: now + ms * Self.ms, block: block)
+        timers.append(t)
+        return { t.cancelled = true }
+    }
+
+    func wantFrame() { frames += 1 }
+    func log(_ line: String) { logs.append(line) }
+
+    // MARK: Helpers
+
+    func advance(_ byMs: Int64) {
+        let until = now + byMs * Self.ms
+        while let next = timers.filter({ !$0.cancelled && $0.at <= until }).min(by: { $0.at < $1.at }) {
+            timers.removeAll { $0 === next }
+            now = max(now, next.at)
+            next.block()
+        }
+        now = until
+    }
+
+    /// A picture captured now.
+    func picture(_ stamp: Int64) {
+        now += Self.ms
+        pictures.add(stamp, 540, 1158, now)
+    }
+
+    func receive(_ json: String) { session.onMessage(json) }
+
+    func ready(_ commands: (Int64, String)...) {
+        var updates: [JSON] = []
+        for (stamp, command) in commands {
+            updates.append([
+                "op": "ready",
+                "command_id": "c\(batch)_\(updates.count)",
+                "input_video_capture_ntp_ms": stamp,
+                "command": Json.parse(command)!,
+            ])
+        }
+        receive(Json.string(["type": "computer.commands", "batch_seq": batch, "updates": updates] as JSON))
+        batch += 1
+    }
+
+    func results() -> [String] {
+        sent.filter { $0.str("type") == "computer.command.results" }
+            .compactMap { (($0["results"] as? [JSON])?.first)?.str("status") }
+    }
+
+    func accept(_ text: JSON) {
+        receive(Json.string(["type": "input.accepted", "delivery": "inference_transport",
+                             "client_event_id": text.str("event_id"), "submission_id": text.str("submission_id")] as JSON))
+    }
+
+    func start() {
+        session.start(nil)
+        receive(#"{"type":"session.created","session":{"id":"sess"}}"#)
+    }
+}
+
+@MainActor
+final class SkydiveSessionTests: XCTestCase {
+    private func move(_ x: Int, _ y: Int) -> String { #"{"type":"computer.move","x":{"absolute":\#(x)},"y":{"absolute":\#(y)}}"# }
+    private let click = #"{"type":"computer.click","button":"left"}"#
+    private let drag = #"{"type":"computer.drag","button":"left"}"#
+
+    func testVoiceSessionGoesLiveOnHello() {
+        let rig = Rig()
+        rig.start()
+        XCTAssertEqual(rig.activations, 1)
+        XCTAssertTrue(rig.session.active)
+    }
+
+    func testClickTapsWhereThePointerWas() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(100, 200)), (10, click))
+        XCTAssertEqual(rig.actions, ["tap 201,401 45"])
+        XCTAssertEqual(rig.results(), ["succeeded"])
+        rig.advance(SkydiveSession.resultAfterInputMs)
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded"])
+        XCTAssertEqual(rig.frames, 1)
+    }
+
+    func testPicturesFromBeforeAnInputAreSkipped() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(100, 200)), (10, click))
+        rig.advance(500)
+        rig.ready((10, move(300, 300)), (10, click))
+        XCTAssertEqual(rig.actions.count, 1)
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "skipped", "skipped"])
+        rig.picture(11)
+        rig.ready((11, move(300, 300)), (11, click))
+        XCTAssertEqual(rig.actions.count, 2)
+    }
+
+    func testASkippedMoveNeverTurnsTheNextClickIntoADoubleTap() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(100, 200)), (10, click))
+        rig.advance(200)
+        rig.ready((10, move(300, 300)), (10, click))
+        rig.advance(200)
+        XCTAssertEqual(rig.actions.count, 1)
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "skipped", "skipped"])
+    }
+
+    func testTwoQuickClicksOnOnePictureMakeADoubleTap() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(50, 50)), (10, click), (10, click))
+        rig.advance(300)
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 2)
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "succeeded"])
+        rig.ready((10, click))
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "succeeded", "skipped"])
+    }
+
+    func testDragHoldsMovesAndReleases() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(10, 10)), (10, drag), (10, move(20, 30)))
+        rig.picture(11)
+        rig.ready((11, #"{"type":"computer.sleep","ms":100}"#), (11, #"{"type":"computer.release"}"#))
+        rig.advance(400)
+        XCTAssertEqual(rig.actions, ["down 21,21", "move 41,61", "up"])
+        XCTAssertEqual(rig.results(), Array(repeating: "succeeded", count: 5))
+    }
+
+    func testInterruptsReachTheDevice() {
+        let rig = Rig()
+        rig.start()
+        let before = rig.interrupts
+        rig.session.windowChanged()
+        XCTAssertEqual(rig.interrupts, before + 1)
+    }
+
+    func testPressInterruptedMidwayLetsGo() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.deferDown = true
+        rig.ready((10, move(10, 10)), (10, drag))
+        rig.session.windowChanged()
+        rig.pendingDown!()
+        XCTAssertEqual(rig.actions.last, "cancel")
+        XCTAssertEqual(rig.results(), ["succeeded", "skipped"])
+        rig.picture(11)
+        rig.ready((11, move(20, 30)))
+        XCTAssertFalse(rig.actions.contains { $0.hasPrefix("move") })
+    }
+
+    func testStopLetsGoOfAPressStillOnItsWay() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.deferDown = true
+        rig.ready((10, move(10, 10)), (10, drag))
+        rig.session.stop()
+        XCTAssertEqual(rig.actions.last, "cancel")
+        XCTAssertFalse(rig.down)
+    }
+
+    func testLogsLeaveOutWhatWasTyped() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(10, 10)), (10, #"{"type":"computer.text","text":"hunter2"}"#), (10, #"{"type":"computer.press","key":"x"}"#))
+        rig.advance(200)
+        XCTAssertFalse(rig.logs.contains { $0.contains("hunter2") })
+        XCTAssertTrue(rig.logs.contains { $0.hasPrefix("computer.text text=<7>") })
+        XCTAssertTrue(rig.logs.contains { $0.hasPrefix("computer.press key=<1>") })
+        XCTAssertTrue(rig.logs.contains { $0.hasPrefix("computer.move x=") && !$0.contains("x=<") })
+    }
+
+    func testAnythingButMotionWhileHoldingFailsAndLetsGo() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(10, 10)), (10, drag), (10, #"{"type":"computer.text","text":"x"}"#))
+        XCTAssertEqual(rig.actions, ["down 21,21", "cancel"])
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "failed"])
+    }
+
+    func testScrollsOncePerPicture() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, #"{"type":"computer.scroll","dx":0,"dy":-300}"#), (10, #"{"type":"computer.scroll","dx":0,"dy":-300}"#))
+        rig.advance(200)
+        XCTAssertEqual(rig.actions.count, 1)
+        XCTAssertTrue(rig.actions[0].hasPrefix("swipe 540,1158->540,558"))
+        XCTAssertEqual(rig.results(), ["succeeded", "skipped"])
+    }
+
+    func testHeldModifiersJoinTheNextKey() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready(
+            (10, #"{"type":"computer.hold","key":"leftCommand"}"#),
+            (10, #"{"type":"computer.press","key":"a"}"#),
+            (10, #"{"type":"computer.release","key":"cmd"}"#),
+            (10, #"{"type":"computer.press","key":"Delete"}"#),
+            (10, #"{"type":"computer.text","text":"hi"}"#)
+        )
+        rig.advance(200)
+        XCTAssertEqual(rig.actions, [
+            "key KeyChord(key=a, cmd=true, ctrl=false, alt=false, shift=false)",
+            "key KeyChord(key=backspace, cmd=false, ctrl=false, alt=false, shift=false)",
+            "type hi",
+        ])
+        XCTAssertEqual(rig.results(), Array(repeating: "succeeded", count: 5))
+    }
+
+    func testDoubleClickStopsWhenInterruptedBetweenTaps() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(50, 50)), (10, #"{"type":"computer.double_click"}"#))
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 1)
+        rig.session.windowChanged()
+        rig.advance(300)
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 1)
+        XCTAssertEqual(rig.results(), ["succeeded", "skipped"])
+    }
+
+    func testDoubleClickStopsOnAProtectedScreen() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(50, 50)), (10, #"{"type":"computer.double_click"}"#))
+        rig.controllable = false
+        rig.advance(300)
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 1)
+        XCTAssertEqual(rig.results(), ["succeeded", "skipped"])
+    }
+
+    func testAKeyInterruptedMidwayEndsTheChain() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.deferKeys = true
+        rig.ready((10, #"{"type":"computer.press","key":"a"}"#))
+        XCTAssertTrue(rig.session.say("go back"))
+        rig.advance(30)
+        rig.pendingKey!()
+        rig.advance(200)
+        rig.accept(rig.sent.last { $0.str("type") == "input.text.append" }!)
+        rig.deferKeys = false
+        rig.ready((10, #"{"type":"computer.press","key":"b"}"#))
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("key") }.count, 1)
+        XCTAssertEqual(rig.results().last, "skipped")
+    }
+
+    func testEnterAfterTypingActsOnTheSameField() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, #"{"type":"computer.text","text":"mobilerun"}"#), (10, #"{"type":"computer.press","key":"return"}"#))
+        rig.advance(200)
+        XCTAssertEqual(rig.actions, ["type mobilerun", "key KeyChord(key=enter, cmd=false, ctrl=false, alt=false, shift=false)"])
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded"])
+    }
+
+    func testInkIsRefusedBecauseDrawingIsNotOffered() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, #"{"type":"computer.annotations.clear"}"#), (10, #"{"type":"computer.ink","tool":"pen","points":["1,1","2,2"]}"#))
+        XCTAssertTrue(rig.actions.isEmpty)
+        XCTAssertEqual(rig.results(), ["succeeded", "failed"])
+    }
+
+    func testVoiceStopEndsOnlyTheTurn() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(1, 1)), (10, #"{"type":"computer.stop"}"#), (10, click))
+        XCTAssertFalse(rig.session.closed)
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "skipped"])
+        XCTAssertTrue(rig.actions.isEmpty)
+    }
+
+    func testHangUpClosesTheSession() {
+        let rig = Rig()
+        rig.start()
+        rig.ready((10, #"{"type":"computer.hangup"}"#))
+        XCTAssertTrue(rig.session.closed)
+        XCTAssertEqual(rig.sent.last?.str("type"), "session.close")
+        XCTAssertNil(rig.endedWith?.0)
+        XCTAssertEqual(rig.endedWith?.1, false)
+    }
+
+    func testTypedSessionWaitsForTheReceipt() {
+        let rig = Rig(voice: false)
+        rig.session.start("open settings")
+        rig.receive(#"{"type":"session.created","session":{"id":"sess"}}"#)
+        XCTAssertEqual(rig.sent.count, 1)
+        XCTAssertEqual(rig.sent[0].str("type"), "input.text.append")
+        XCTAssertEqual(rig.activations, 0)
+        rig.accept(rig.sent[0])
+        XCTAssertEqual(rig.activations, 1)
+    }
+
+    func testSteeringSkipsCommandsUntilReceived() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        XCTAssertTrue(rig.session.say("stop and go back"))
+        XCTAssertFalse(rig.session.say("again"))
+        rig.ready((10, move(1, 1)))
+        XCTAssertEqual(rig.results(), ["skipped"])
+    }
+
+    func testEntitlementErrorBeforeStartIsAccessDenied() {
+        let rig = Rig(voice: false)
+        rig.session.start("hi")
+        rig.receive(#"{"type":"error","error":{"code":"skydive_not_enabled","message":"x"}}"#)
+        XCTAssertEqual(rig.endedWith?.1, true)
+    }
+
+    func testHandshakeTimesOut() {
+        let rig = Rig()
+        rig.session.start(nil)
+        rig.advance(SkydiveSession.handshakeMs + 1)
+        XCTAssertTrue(rig.session.closed)
+        XCTAssertEqual(rig.endedWith?.0, "ChatGPT didn't respond")
+    }
+
+    func testRefusedScreensAreSkipped() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.controllable = false
+        rig.ready((10, move(1, 1)), (10, click))
+        XCTAssertEqual(rig.results(), ["succeeded", "skipped"])
+        XCTAssertTrue(rig.actions.isEmpty)
+    }
+
+    func testModifierNamesDropSides() {
+        XCTAssertEqual(SkydiveSession.modifierName("leftCommand"), "cmd")
+        XCTAssertEqual(SkydiveSession.modifierName("rightShift"), "shift")
+        XCTAssertEqual(SkydiveSession.modifierName("option"), "alt")
+        XCTAssertNil(SkydiveSession.modifierName("a"))
+    }
+}

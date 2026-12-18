@@ -1,0 +1,318 @@
+import AVFAudio
+import Foundation
+import os
+import UIKit
+
+/// Runs Skydive sessions and holds what the card shows: sign-in, runner, phase, microphone.
+@MainActor
+final class SkydiveController: ObservableObject {
+    enum Phase: Equatable {
+        case idle
+        case connecting
+        case live
+        case ended(String, accessDenied: Bool)
+    }
+
+    enum RunnerState: Equatable {
+        case checking
+        case ready
+        case missing(String)
+    }
+
+    static let efforts = ["low", "medium", "high"]
+    private static let maxSessionMs: Int64 = 30 * 60 * 1000
+    private static let frameEveryMs: Int64 = 125
+    private let logger = Logger(subsystem: "com.mobilerun.skydive", category: "session")
+
+    @Published private(set) var phase: Phase = .idle
+    @Published private(set) var signingIn = false
+    @Published private(set) var signedIn = false
+    @Published private(set) var email: String?
+    @Published private(set) var signInError: String?
+    @Published private(set) var runner: RunnerState = .checking
+    @Published private(set) var muted = false
+    @Published private(set) var label: String?
+    @Published var effort: String {
+        didSet { UserDefaults.standard.set(effort, forKey: "effort") }
+    }
+
+    private let account = ChatGptAccount.shared
+    private var signInTask: Task<Void, Never>?
+    private var connectTask: Task<Void, Never>?
+    private var captureTask: Task<Void, Never>?
+    private var peer: SkydivePeer?
+    private var session: SkydiveSession?
+    private var hands: RunnerHands?
+    private var nudge = Nudge()
+    private var timers: [() -> Void] = []
+    private var wobble: (() -> Void)?
+
+    var running: Bool { phase == .connecting || phase == .live }
+
+    init() {
+        let saved = UserDefaults.standard.string(forKey: "effort") ?? "low"
+        effort = Self.efforts.contains(saved) ? saved : "low"
+        RunnerClient.adoptLaunchEnvironment()
+        refreshAccount()
+        Task { await checkRunner() }
+    }
+
+    // MARK: - Account
+
+    private func refreshAccount() {
+        signedIn = account.signedIn
+        email = account.email
+    }
+
+    func signIn() {
+        guard !signingIn else { return }
+        signingIn = true
+        signInError = nil
+        signInTask = Task {
+            do {
+                _ = try await account.signIn()
+            } catch is CancellationError {
+            } catch {
+                signInError = error.localizedDescription
+            }
+            signingIn = false
+            refreshAccount()
+        }
+    }
+
+    func cancelSignIn() {
+        account.cancelSignIn()
+    }
+
+    func signOut() {
+        if running { stop() }
+        account.signOut()
+        refreshAccount()
+    }
+
+    // MARK: - Runner
+
+    func checkRunner() async {
+        guard let client = RunnerClient.configured() else {
+            runner = .missing("Start the control runner from your Mac")
+            return
+        }
+        do {
+            _ = try await client.info()
+            runner = .ready
+        } catch {
+            runner = .missing(error.localizedDescription)
+        }
+    }
+
+    // MARK: - Session
+
+    func talk() {
+        guard !running else { return }
+        phase = .connecting
+        label = nil
+        muted = false
+        connectTask = Task { await connect() }
+    }
+
+    func stop() {
+        if let session, !session.closed {
+            session.stop()
+        } else {
+            finish(nil, accessDenied: false)
+        }
+    }
+
+    func toggleMic() {
+        guard running else { return }
+        muted.toggle()
+        peer?.setMicOn(!muted)
+    }
+
+    private func connect() async {
+        do {
+            guard await AVAudioApplication.requestRecordPermission() else {
+                return finish("Skydive needs the microphone to hear you", accessDenied: false)
+            }
+            guard let client = RunnerClient.configured() else {
+                runner = .missing("Start the control runner from your Mac")
+                return finish("Start the control runner from your Mac first", accessDenied: false)
+            }
+            let info: RunnerClient.Info
+            do {
+                info = try await client.info()
+                runner = .ready
+            } catch {
+                runner = .missing(error.localizedDescription)
+                throw error
+            }
+            var token = try await account.accessToken()
+            try Task.checkCancellation()
+            let pictures = Pictures()
+            let peer = SkydivePeer(pictures: pictures, events: self)
+            self.peer = peer
+            let offer = try await peer.offer()
+            try Task.checkCancellation()
+            let agent = "MobilerunSkydive/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "0") " +
+                "(iOS \(UIDevice.current.systemVersion))"
+            let answer: Signaling.Answer
+            do {
+                answer = try await Signaling.open(accessToken: token.access, offerSdp: offer, effort: effort, userAgent: agent)
+            } catch let refused as Signaling.Refused where refused.unauthorized {
+                token = try await account.accessToken(force: true)
+                answer = try await Signaling.open(accessToken: token.access, offerSdp: offer, effort: effort, userAgent: agent)
+            }
+            try Task.checkCancellation()
+            try await peer.answer(answer.sdp)
+            try Task.checkCancellation()
+            let hands = RunnerHands(client: client, width: info.width, height: info.height)
+            hands.onBanner = { [weak self] in self?.label = $0 }
+            hands.onLost = { [weak self] in self?.finish("Lost the control runner", accessDenied: false) }
+            self.hands = hands
+            let session = SkydiveSession(voice: true, sessionId: answer.sessionId, pictures: pictures, device: hands, link: self)
+            self.session = session
+            session.start(nil)
+            connectTask = nil
+        } catch is CancellationError {
+            finish(nil, accessDenied: false)
+        } catch let refused as Signaling.Refused {
+            finish(refused.message, accessDenied: refused.accessDenied)
+        } catch {
+            logger.error("Couldn't start: \(error.localizedDescription, privacy: .public)")
+            finish(error.localizedDescription, accessDenied: false)
+        }
+    }
+
+    private func finish(_ message: String?, accessDenied: Bool) {
+        guard running else { return }
+        connectTask?.cancel()
+        connectTask = nil
+        captureTask?.cancel()
+        captureTask = nil
+        timers.forEach { $0() }
+        timers.removeAll()
+        wobble?()
+        wobble = nil
+        if let session, !session.closed { session.end(message, accessDenied: accessDenied) }
+        session = nil
+        peer?.close()
+        peer = nil
+        hands = nil
+        nudge.poke()
+        phase = message.map { .ended($0, accessDenied: accessDenied) } ?? .idle
+        if case .ended(let text, _) = phase { logger.notice("Ended: \(text, privacy: .public)") }
+    }
+
+    /// Keeps pictures of the screen coming while the session is live.
+    private func capture(_ client: RunnerClient) {
+        captureTask = Task {
+            var size: (Int, Int)?
+            var failures = 0
+            while !Task.isCancelled, phase == .live, let peer {
+                let started = uptimeNs()
+                do {
+                    let frame = try await client.frame()
+                    if Task.isCancelled || phase != .live { break }
+                    if let size, size != (frame.width, frame.height) {
+                        if let info = try? await client.info() { hands?.resize(width: info.width, height: info.height) }
+                        session?.windowChanged()
+                    }
+                    size = (frame.width, frame.height)
+                    peer.push(frame)
+                    failures = 0
+                } catch is CancellationError {
+                    break
+                } catch {
+                    failures += 1
+                    if failures >= 3 { return finish("Lost the control runner", accessDenied: false) }
+                }
+                await nudge.wait(ms: Self.frameEveryMs - (uptimeNs() - started) / 1_000_000)
+            }
+        }
+    }
+}
+
+extension SkydiveController: SkydiveLink {
+    func send(_ message: JSON) -> Bool {
+        let ok = peer?.send(Json.string(message)) ?? false
+        if !ok && running { onMain { [weak self] in self?.finish("Lost the connection to ChatGPT", accessDenied: false) } }
+        return ok
+    }
+
+    func activated() {
+        guard let hands, let client = RunnerClient.configured() else { return }
+        logger.notice("Session live")
+        phase = .live
+        peer?.setMicOn(!muted)
+        // ChatGPT starts from the home screen rather than this app.
+        hands.key(KeyChord(key: "go_home")) { _ in }
+        capture(client)
+        timers.append(onMain(after: Self.maxSessionMs) { [weak self] in
+            self?.finish("Skydive stopped after 30 minutes", accessDenied: false)
+        })
+    }
+
+    func ended(_ message: String?, accessDenied: Bool) {
+        onMain { [weak self] in self?.finish(message, accessDenied: accessDenied) }
+    }
+
+    func nowNs() -> Int64 { uptimeNs() }
+
+    func after(_ ms: Int64, _ block: @escaping () -> Void) -> () -> Void {
+        onMain(after: ms) { block() }
+    }
+
+    func wantFrame() { nudge.poke() }
+
+    func log(_ line: String) { logger.debug("\(line, privacy: .public)") }
+}
+
+extension SkydiveController: SkydivePeerEvents {
+    func peerMessage(_ text: String) { session?.onMessage(text) }
+
+    func peerLost(_ reason: String) {
+        logger.warning("\(reason, privacy: .public)")
+        finish("Lost the connection to ChatGPT", accessDenied: false)
+    }
+
+    func peerWobble(down: Bool) {
+        wobble?()
+        wobble = nil
+        if down {
+            wobble = onMain(after: 8_000) { [weak self] in self?.finish("Lost the connection to ChatGPT", accessDenied: false) }
+        }
+    }
+}
+
+/// Wakes the capture loop early when the session wants a new picture.
+@MainActor
+final class Nudge {
+    private var waiter: CheckedContinuation<Void, Never>?
+    private var generation = 0
+    private var owed = false
+
+    func wait(ms: Int64) async {
+        if owed || ms <= 0 {
+            owed = false
+            return
+        }
+        generation += 1
+        let mine = generation
+        await withCheckedContinuation { c in
+            waiter = c
+            onMain(after: ms) { [weak self] in
+                if self?.generation == mine { self?.wake() }
+            }
+        }
+    }
+
+    func poke() {
+        if waiter != nil { wake() } else { owed = true }
+    }
+
+    private func wake() {
+        let w = waiter
+        waiter = nil
+        w?.resume()
+    }
+}

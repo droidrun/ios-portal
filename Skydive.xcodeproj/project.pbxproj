@@ -1,0 +1,657 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0413AD12537A650AD6DB16A7 /* LoopbackHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21932466FDA6D80FC925D933 /* LoopbackHTTP.swift */; };
+		1A6B06EC0BF7A25B223D1356 /* PicturesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E95ECB9DFDB88381AE3855 /* PicturesTests.swift */; };
+		3294CCDE1955B6D4770455B0 /* SkydiveController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E2F4B6A198A865AB830D59 /* SkydiveController.swift */; };
+		39C558D516E5A8DA3349B6B5 /* SkydivePeer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 411C695737D9F4DE493FE1CF /* SkydivePeer.swift */; };
+		5121975FBF87F461A7D7A33E /* Signaling.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0BF144599B199CDB54E1ED7 /* Signaling.swift */; };
+		5682C14FD9791BAC4ECDE7BE /* EventSynth.m in Sources */ = {isa = PBXBuildFile; fileRef = 71B717B19D668EC51DEB565E /* EventSynth.m */; };
+		5886080962681720F2EB7BF4 /* SkydiveSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E7FB1E3A837EC6DB1A22CED /* SkydiveSessionTests.swift */; };
+		606231F2D017AF7DBB5E0783 /* SignalingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55124D7BF705E99D28CFD3BC /* SignalingTests.swift */; };
+		735561174ED0686B83254006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9F9FA28BF57F3F1A2E53C8B7 /* Assets.xcassets */; };
+		7C3213AF8D7EF3F4434F72E6 /* Runner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FB368FF72C425A606BD528C /* Runner.swift */; };
+		7FF3C2BC2F86EA12302AB6C1 /* SkydiveSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FC957BD62A2523341D621A0 /* SkydiveSession.swift */; };
+		8887C52342A975708FB9204A /* Hands.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDBD7A75742B1764F03171FC /* Hands.swift */; };
+		8A0E61D7923EEFB79E348C6D /* ChatGptAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE73BA85462B6CB0C7FCFF2D /* ChatGptAccount.swift */; };
+		8D58D01C4D39AF309F6C86E5 /* LoopbackHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21932466FDA6D80FC925D933 /* LoopbackHTTP.swift */; };
+		8FED192639F4180639E2B95F /* Pictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4699A7AC706AB14C4D3D157A /* Pictures.swift */; };
+		91DB124CD7BC4E4AD516E201 /* CaptureStamp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 207B505073D7A422808C0D02 /* CaptureStamp.swift */; };
+		9B43FF2C029F56714F10D49E /* KeyChord.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA15A5AC7F6640717D36F257 /* KeyChord.swift */; };
+		ACC37757C0B97152B33173A6 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 263240FD396F078F939A74E4 /* ContentView.swift */; };
+		AD86CB1F45D3EFA8318F528D /* SkydiveApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AD4202B64BBDAFD01C44400 /* SkydiveApp.swift */; };
+		B9D64D49AF609187CEC262E9 /* CaptureStampTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6AF0F9D0E9D51A96FE4DE07 /* CaptureStampTests.swift */; };
+		CDADD8E9B4BB609442D4BD6B /* Json.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC6B03B7913D7DEAF4559891 /* Json.swift */; };
+		D81951914CBAC0E9D06F8907 /* RunnerHands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C20B6FB99BF15BD91FBBBB /* RunnerHands.swift */; };
+		DA4AE05AE4C788DA6830461C /* RunnerClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F13FAD9024179776CDF4CEDD /* RunnerClient.swift */; };
+		DFCAD4BF11271086B8C8674D /* KeyChordTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7558C6F309F2C9E0C97E64B /* KeyChordTests.swift */; };
+		EA5FDA9E84F639553BBCD4B9 /* Clock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4026F00EE1CE8C31B6EAECF2 /* Clock.swift */; };
+		F75CA6F51CE002156A3B0030 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F33B30AFF2E55F242BE148A /* Theme.swift */; };
+		F96420F6ECE858BC3296B756 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 3277746796370718EF25F941 /* WebRTC */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		7471A20F4558189A9D0EC656 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 451389E3806A2894AAC9DFFF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = ADDA82FB24632CC2B53BD1EC;
+			remoteInfo = Skydive;
+		};
+		F428E569E371D8AA2F41C563 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 451389E3806A2894AAC9DFFF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = ADDA82FB24632CC2B53BD1EC;
+			remoteInfo = Skydive;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		1E84BB786B8DD3E7139D3CCB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		207B505073D7A422808C0D02 /* CaptureStamp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureStamp.swift; sourceTree = "<group>"; };
+		21932466FDA6D80FC925D933 /* LoopbackHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopbackHTTP.swift; sourceTree = "<group>"; };
+		263240FD396F078F939A74E4 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		2F0F2A52C9E88A1214DC1499 /* EventSynth.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = EventSynth.h; sourceTree = "<group>"; };
+		2FC957BD62A2523341D621A0 /* SkydiveSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveSession.swift; sourceTree = "<group>"; };
+		4026F00EE1CE8C31B6EAECF2 /* Clock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Clock.swift; sourceTree = "<group>"; };
+		411C695737D9F4DE493FE1CF /* SkydivePeer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydivePeer.swift; sourceTree = "<group>"; };
+		4699A7AC706AB14C4D3D157A /* Pictures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pictures.swift; sourceTree = "<group>"; };
+		502928AF03ECB40682C95473 /* SkydiveTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SkydiveTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		55124D7BF705E99D28CFD3BC /* SignalingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignalingTests.swift; sourceTree = "<group>"; };
+		5AD4202B64BBDAFD01C44400 /* SkydiveApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveApp.swift; sourceTree = "<group>"; };
+		611C53DF752DCD4C90F1B41C /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
+		644C96E1E242C26055D9F49D /* SkydiveRunner.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SkydiveRunner.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		71B717B19D668EC51DEB565E /* EventSynth.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EventSynth.m; sourceTree = "<group>"; };
+		7FB368FF72C425A606BD528C /* Runner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Runner.swift; sourceTree = "<group>"; };
+		8F33B30AFF2E55F242BE148A /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		96C20B6FB99BF15BD91FBBBB /* RunnerHands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerHands.swift; sourceTree = "<group>"; };
+		9E7FB1E3A837EC6DB1A22CED /* SkydiveSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveSessionTests.swift; sourceTree = "<group>"; };
+		9F9FA28BF57F3F1A2E53C8B7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B0BF144599B199CDB54E1ED7 /* Signaling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Signaling.swift; sourceTree = "<group>"; };
+		C6AF0F9D0E9D51A96FE4DE07 /* CaptureStampTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureStampTests.swift; sourceTree = "<group>"; };
+		DE73BA85462B6CB0C7FCFF2D /* ChatGptAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGptAccount.swift; sourceTree = "<group>"; };
+		E6E2F4B6A198A865AB830D59 /* SkydiveController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveController.swift; sourceTree = "<group>"; };
+		E6E95ECB9DFDB88381AE3855 /* PicturesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicturesTests.swift; sourceTree = "<group>"; };
+		E7558C6F309F2C9E0C97E64B /* KeyChordTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyChordTests.swift; sourceTree = "<group>"; };
+		EC6B03B7913D7DEAF4559891 /* Json.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Json.swift; sourceTree = "<group>"; };
+		F13FAD9024179776CDF4CEDD /* RunnerClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerClient.swift; sourceTree = "<group>"; };
+		F396368D45952241988F6498 /* Skydive.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Skydive.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FA15A5AC7F6640717D36F257 /* KeyChord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyChord.swift; sourceTree = "<group>"; };
+		FDBD7A75742B1764F03171FC /* Hands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hands.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		67254350C42CF423BE28F654 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F96420F6ECE858BC3296B756 /* WebRTC in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		5111EFC0D36CEF504F38045F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F396368D45952241988F6498 /* Skydive.app */,
+				644C96E1E242C26055D9F49D /* SkydiveRunner.xctest */,
+				502928AF03ECB40682C95473 /* SkydiveTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		8D73413C6101BCD2165F15F9 /* Skydive */ = {
+			isa = PBXGroup;
+			children = (
+				207B505073D7A422808C0D02 /* CaptureStamp.swift */,
+				DE73BA85462B6CB0C7FCFF2D /* ChatGptAccount.swift */,
+				4026F00EE1CE8C31B6EAECF2 /* Clock.swift */,
+				EC6B03B7913D7DEAF4559891 /* Json.swift */,
+				FA15A5AC7F6640717D36F257 /* KeyChord.swift */,
+				4699A7AC706AB14C4D3D157A /* Pictures.swift */,
+				F13FAD9024179776CDF4CEDD /* RunnerClient.swift */,
+				96C20B6FB99BF15BD91FBBBB /* RunnerHands.swift */,
+				B0BF144599B199CDB54E1ED7 /* Signaling.swift */,
+				E6E2F4B6A198A865AB830D59 /* SkydiveController.swift */,
+				411C695737D9F4DE493FE1CF /* SkydivePeer.swift */,
+				2FC957BD62A2523341D621A0 /* SkydiveSession.swift */,
+			);
+			path = Skydive;
+			sourceTree = "<group>";
+		};
+		A272211392ABAE3B9DDF627B /* Runner */ = {
+			isa = PBXGroup;
+			children = (
+				2F0F2A52C9E88A1214DC1499 /* EventSynth.h */,
+				71B717B19D668EC51DEB565E /* EventSynth.m */,
+				FDBD7A75742B1764F03171FC /* Hands.swift */,
+				611C53DF752DCD4C90F1B41C /* Runner-Bridging-Header.h */,
+				7FB368FF72C425A606BD528C /* Runner.swift */,
+			);
+			path = Runner;
+			sourceTree = "<group>";
+		};
+		A723CBF8A60E7F71C3D52D86 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				21932466FDA6D80FC925D933 /* LoopbackHTTP.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		AB8B02BBE3FE2D00C795DF49 = {
+			isa = PBXGroup;
+			children = (
+				FC0E0D6BC7616DCC86A5F7CA /* App */,
+				A272211392ABAE3B9DDF627B /* Runner */,
+				A723CBF8A60E7F71C3D52D86 /* Shared */,
+				D1D9D3015358B61DE69C6FE5 /* Tests */,
+				5111EFC0D36CEF504F38045F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D1D9D3015358B61DE69C6FE5 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				C6AF0F9D0E9D51A96FE4DE07 /* CaptureStampTests.swift */,
+				E7558C6F309F2C9E0C97E64B /* KeyChordTests.swift */,
+				E6E95ECB9DFDB88381AE3855 /* PicturesTests.swift */,
+				55124D7BF705E99D28CFD3BC /* SignalingTests.swift */,
+				9E7FB1E3A837EC6DB1A22CED /* SkydiveSessionTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		FC0E0D6BC7616DCC86A5F7CA /* App */ = {
+			isa = PBXGroup;
+			children = (
+				9F9FA28BF57F3F1A2E53C8B7 /* Assets.xcassets */,
+				263240FD396F078F939A74E4 /* ContentView.swift */,
+				1E84BB786B8DD3E7139D3CCB /* Info.plist */,
+				5AD4202B64BBDAFD01C44400 /* SkydiveApp.swift */,
+				8F33B30AFF2E55F242BE148A /* Theme.swift */,
+				8D73413C6101BCD2165F15F9 /* Skydive */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5A88D11A78B89E0DC374BA82 /* SkydiveRunner */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 86014514C0CE6663BE6F3047 /* Build configuration list for PBXNativeTarget "SkydiveRunner" */;
+			buildPhases = (
+				79646F2A7544DFDD6740C58E /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EF5FA5F78E07697F2297EAD3 /* PBXTargetDependency */,
+			);
+			name = SkydiveRunner;
+			packageProductDependencies = (
+			);
+			productName = SkydiveRunner;
+			productReference = 644C96E1E242C26055D9F49D /* SkydiveRunner.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		ADDA82FB24632CC2B53BD1EC /* Skydive */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8D7DC8E66B675CAEFE479C48 /* Build configuration list for PBXNativeTarget "Skydive" */;
+			buildPhases = (
+				B14B9D0C6490C2461912F667 /* Sources */,
+				422BBECB4F44E47B3296E286 /* Resources */,
+				67254350C42CF423BE28F654 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Skydive;
+			packageProductDependencies = (
+				3277746796370718EF25F941 /* WebRTC */,
+			);
+			productName = Skydive;
+			productReference = F396368D45952241988F6498 /* Skydive.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F47EE95441DFD8F9F38209D1 /* SkydiveTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 72616D87F5612571463691EA /* Build configuration list for PBXNativeTarget "SkydiveTests" */;
+			buildPhases = (
+				9000AD29E4AB901EFDAAE323 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AB3119F5B86CFEF2603AD808 /* PBXTargetDependency */,
+			);
+			name = SkydiveTests;
+			packageProductDependencies = (
+			);
+			productName = SkydiveTests;
+			productReference = 502928AF03ECB40682C95473 /* SkydiveTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		451389E3806A2894AAC9DFFF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					5A88D11A78B89E0DC374BA82 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = ADDA82FB24632CC2B53BD1EC;
+					};
+					ADDA82FB24632CC2B53BD1EC = {
+						ProvisioningStyle = Automatic;
+					};
+					F47EE95441DFD8F9F38209D1 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = A896AAC16C47E842491F5D32 /* Build configuration list for PBXProject "Skydive" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = AB8B02BBE3FE2D00C795DF49;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				9F414B16E6349A9718656319 /* XCRemoteSwiftPackageReference "WebRTC" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5111EFC0D36CEF504F38045F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				ADDA82FB24632CC2B53BD1EC /* Skydive */,
+				5A88D11A78B89E0DC374BA82 /* SkydiveRunner */,
+				F47EE95441DFD8F9F38209D1 /* SkydiveTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		422BBECB4F44E47B3296E286 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				735561174ED0686B83254006 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		79646F2A7544DFDD6740C58E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5682C14FD9791BAC4ECDE7BE /* EventSynth.m in Sources */,
+				8887C52342A975708FB9204A /* Hands.swift in Sources */,
+				8D58D01C4D39AF309F6C86E5 /* LoopbackHTTP.swift in Sources */,
+				7C3213AF8D7EF3F4434F72E6 /* Runner.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9000AD29E4AB901EFDAAE323 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B9D64D49AF609187CEC262E9 /* CaptureStampTests.swift in Sources */,
+				DFCAD4BF11271086B8C8674D /* KeyChordTests.swift in Sources */,
+				1A6B06EC0BF7A25B223D1356 /* PicturesTests.swift in Sources */,
+				606231F2D017AF7DBB5E0783 /* SignalingTests.swift in Sources */,
+				5886080962681720F2EB7BF4 /* SkydiveSessionTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B14B9D0C6490C2461912F667 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				91DB124CD7BC4E4AD516E201 /* CaptureStamp.swift in Sources */,
+				8A0E61D7923EEFB79E348C6D /* ChatGptAccount.swift in Sources */,
+				EA5FDA9E84F639553BBCD4B9 /* Clock.swift in Sources */,
+				ACC37757C0B97152B33173A6 /* ContentView.swift in Sources */,
+				CDADD8E9B4BB609442D4BD6B /* Json.swift in Sources */,
+				9B43FF2C029F56714F10D49E /* KeyChord.swift in Sources */,
+				0413AD12537A650AD6DB16A7 /* LoopbackHTTP.swift in Sources */,
+				8FED192639F4180639E2B95F /* Pictures.swift in Sources */,
+				DA4AE05AE4C788DA6830461C /* RunnerClient.swift in Sources */,
+				D81951914CBAC0E9D06F8907 /* RunnerHands.swift in Sources */,
+				5121975FBF87F461A7D7A33E /* Signaling.swift in Sources */,
+				AD86CB1F45D3EFA8318F528D /* SkydiveApp.swift in Sources */,
+				3294CCDE1955B6D4770455B0 /* SkydiveController.swift in Sources */,
+				39C558D516E5A8DA3349B6B5 /* SkydivePeer.swift in Sources */,
+				7FF3C2BC2F86EA12302AB6C1 /* SkydiveSession.swift in Sources */,
+				F75CA6F51CE002156A3B0030 /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AB3119F5B86CFEF2603AD808 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = ADDA82FB24632CC2B53BD1EC /* Skydive */;
+			targetProxy = F428E569E371D8AA2F41C563 /* PBXContainerItemProxy */;
+		};
+		EF5FA5F78E07697F2297EAD3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = ADDA82FB24632CC2B53BD1EC /* Skydive */;
+			targetProxy = 7471A20F4558189A9D0EC656 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		23B582F00C93114203C0B6C5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SKYDIVE_BUNDLE_ID).tests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Skydive.app/Skydive";
+			};
+			name = Release;
+		};
+		76DC172341FE18D7526EBA62 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SKYDIVE_BUNDLE_ID).tests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Skydive.app/Skydive";
+			};
+			name = Debug;
+		};
+		9723CBF1403A52D9FFB35812 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SKYDIVE_BUNDLE_ID).runner";
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Skydive;
+			};
+			name = Release;
+		};
+		9B8D82656E630B1B001FA6D3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKYDIVE_BUNDLE_ID = com.mobilerun.skydive;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		ACB0AD5D36D6230FE07A28A8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SKYDIVE_BUNDLE_ID).runner";
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Skydive;
+			};
+			name = Debug;
+		};
+		C0C7B35C82ED66D66670555A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SKYDIVE_BUNDLE_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E2C0791697DFA29BE5E2E901 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKYDIVE_BUNDLE_ID = com.mobilerun.skydive;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		E54FDFDFFB6017645D3F349C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SKYDIVE_BUNDLE_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		72616D87F5612571463691EA /* Build configuration list for PBXNativeTarget "SkydiveTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				76DC172341FE18D7526EBA62 /* Debug */,
+				23B582F00C93114203C0B6C5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		86014514C0CE6663BE6F3047 /* Build configuration list for PBXNativeTarget "SkydiveRunner" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				ACB0AD5D36D6230FE07A28A8 /* Debug */,
+				9723CBF1403A52D9FFB35812 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8D7DC8E66B675CAEFE479C48 /* Build configuration list for PBXNativeTarget "Skydive" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0C7B35C82ED66D66670555A /* Debug */,
+				E54FDFDFFB6017645D3F349C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A896AAC16C47E842491F5D32 /* Build configuration list for PBXProject "Skydive" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E2C0791697DFA29BE5E2E901 /* Debug */,
+				9B8D82656E630B1B001FA6D3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		9F414B16E6349A9718656319 /* XCRemoteSwiftPackageReference "WebRTC" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stasel/WebRTC.git";
+			requirement = {
+				kind = exactVersion;
+				version = 159.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		3277746796370718EF25F941 /* WebRTC */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9F414B16E6349A9718656319 /* XCRemoteSwiftPackageReference "WebRTC" */;
+			productName = WebRTC;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 451389E3806A2894AAC9DFFF /* Project object */;
+}
