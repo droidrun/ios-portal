@@ -81,14 +81,26 @@ final class SkydiveVoice {
 
     private func speak(_ text: String) async {
         let turn = cut
-        defer { if !closed && cut != turn { logger.debug("Stopped: ChatGPT moved on") } }
+        let started = uptimeNs()
+        var engine = "the system voice"
+        defer {
+            let ms = (uptimeNs() - started) / 1_000_000
+            if !closed && cut != turn {
+                logger.notice("Stopped: ChatGPT moved on (\(engine, privacy: .public), after \(ms) ms)")
+            } else if !closed {
+                logger.notice("Said \(text.count) characters with \(engine, privacy: .public) in \(ms) ms")
+            }
+        }
         // Phonon only speaks English; anything else goes to the system voice.
         let english = !text.unicodeScalars.contains { $0.value > 127 && CharacterSet.letters.contains($0) }
         if english {
             phonon.prepare()
             do {
+                engine = "Phonon"
                 if try await phonon.speak(text) { return }
+                engine = "the system voice"
             } catch {
+                engine = "the system voice"
                 if live(turn) { logger.warning("Phonon failed: \(error.localizedDescription, privacy: .public)") }
             }
         }

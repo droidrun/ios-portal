@@ -52,6 +52,7 @@ final class SkydiveController: ObservableObject {
     private var hands: RunnerHands?
     private var voice: SkydiveVoice?
     private var speaking = false
+    private var micMark: (ns: Int64, energy: Double, speaking: Bool)?
     private var nudge = Nudge()
     private var timers: [() -> Void] = []
     private var wobble: (() -> Void)?
@@ -143,7 +144,30 @@ final class SkydiveController: ObservableObject {
     private func applyMic() {
         let on = !muted && !(speaking && !keepListening)
         peer?.setMicOn(on)
-        if phase == .live { logger.debug("Mic \(on ? "on" : "off", privacy: .public)\(self.speaking ? " (speaking)" : "", privacy: .public)") }
+        if phase == .live { logger.notice("Mic \(on ? "on" : "off", privacy: .public)\(self.speaking ? " (speaking)" : "", privacy: .public)") }
+    }
+
+    private func speakingChanged(_ on: Bool) {
+        speaking = on
+        applyMic()
+        measureMic()
+    }
+
+    /// Logs how loud the microphone was during the reply that just ended, or between replies, so it shows
+    /// whether echo cancellation keeps ChatGPT from hearing its own voice.
+    private func measureMic() {
+        guard let peer else { return }
+        let now = uptimeNs()
+        let wasSpeaking = !speaking
+        Task {
+            guard let energy = await peer.micEnergy() else { return }
+            defer { micMark = (now, energy, !wasSpeaking) }
+            guard let mark = micMark, mark.speaking == wasSpeaking, now > mark.ns else { return }
+            let seconds = Double(now - mark.ns) / 1e9
+            let rms = (max(0, energy - mark.energy) / seconds).squareRoot()
+            let db = 20 * log10(max(rms, 1e-5))
+            logger.notice("Mic level \(wasSpeaking ? "during a reply" : "between replies", privacy: .public): \(Int(db.rounded()), privacy: .public) dBFS over \(String(format: "%.1f", seconds), privacy: .public) s (\(self.keepListening ? "keep listening" : "paused", privacy: .public), \(self.muted ? "muted" : "unmuted", privacy: .public))")
+        }
     }
 
     private func connect() async {
@@ -183,10 +207,7 @@ final class SkydiveController: ObservableObject {
             try await peer.answer(answer.sdp)
             try Task.checkCancellation()
             PhononModel.fetch()
-            voice = SkydiveVoice { [weak self] on in
-                self?.speaking = on
-                self?.applyMic()
-            }
+            voice = SkydiveVoice { [weak self] on in self?.speakingChanged(on) }
             let hands = RunnerHands(client: client, width: info.width, height: info.height)
             hands.onBanner = { [weak self] in self?.label = $0 }
             hands.onLost = { [weak self] in self?.finish("Lost the control runner", accessDenied: false) }
@@ -220,6 +241,7 @@ final class SkydiveController: ObservableObject {
         voice?.close()
         voice = nil
         speaking = false
+        micMark = nil
         peer?.close()
         peer = nil
         hands = nil
@@ -295,7 +317,9 @@ extension SkydiveController: SkydiveLink {
 
     func answering(typed: Bool) {
         // With the microphone paused the user can't speak over a reply, so a quiet spell means nothing.
-        if typed || keepListening { voice?.hush() }
+        let cut = typed || keepListening
+        logger.notice("New answer (\(typed ? "typed" : "after a quiet spell", privacy: .public))\(cut ? "" : ", reply kept", privacy: .public)")
+        if cut { voice?.hush() }
     }
 
     func log(_ line: String) { logger.debug("\(line, privacy: .public)") }
