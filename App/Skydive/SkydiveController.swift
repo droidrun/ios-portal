@@ -35,6 +35,13 @@ final class SkydiveController: ObservableObject {
     @Published var effort: String {
         didSet { UserDefaults.standard.set(effort, forKey: "effort") }
     }
+    /// Leaves the microphone on while a reply is read aloud, so the user can interrupt ChatGPT.
+    @Published var keepListening: Bool {
+        didSet {
+            UserDefaults.standard.set(keepListening, forKey: "keepListening")
+            applyMic()
+        }
+    }
 
     private let account = ChatGptAccount.shared
     private var signInTask: Task<Void, Never>?
@@ -43,6 +50,8 @@ final class SkydiveController: ObservableObject {
     private var peer: SkydivePeer?
     private var session: SkydiveSession?
     private var hands: RunnerHands?
+    private var voice: SkydiveVoice?
+    private var speaking = false
     private var nudge = Nudge()
     private var timers: [() -> Void] = []
     private var wobble: (() -> Void)?
@@ -52,6 +61,7 @@ final class SkydiveController: ObservableObject {
     init() {
         let saved = UserDefaults.standard.string(forKey: "effort") ?? "low"
         effort = Self.efforts.contains(saved) ? saved : "low"
+        keepListening = UserDefaults.standard.bool(forKey: "keepListening")
         RunnerClient.adoptLaunchEnvironment()
         refreshAccount()
         Task { await checkRunner() }
@@ -126,7 +136,14 @@ final class SkydiveController: ObservableObject {
     func toggleMic() {
         guard running else { return }
         muted.toggle()
-        peer?.setMicOn(!muted)
+        applyMic()
+    }
+
+    /// The microphone rests while a reply is read aloud, unless the user chose to keep listening.
+    private func applyMic() {
+        let on = !muted && !(speaking && !keepListening)
+        peer?.setMicOn(on)
+        if phase == .live { logger.debug("Mic \(on ? "on" : "off", privacy: .public)\(self.speaking ? " (speaking)" : "", privacy: .public)") }
     }
 
     private func connect() async {
@@ -165,6 +182,11 @@ final class SkydiveController: ObservableObject {
             try Task.checkCancellation()
             try await peer.answer(answer.sdp)
             try Task.checkCancellation()
+            PhononModel.fetch()
+            voice = SkydiveVoice { [weak self] on in
+                self?.speaking = on
+                self?.applyMic()
+            }
             let hands = RunnerHands(client: client, width: info.width, height: info.height)
             hands.onBanner = { [weak self] in self?.label = $0 }
             hands.onLost = { [weak self] in self?.finish("Lost the control runner", accessDenied: false) }
@@ -195,6 +217,9 @@ final class SkydiveController: ObservableObject {
         wobble = nil
         if let session, !session.closed { session.end(message, accessDenied: accessDenied) }
         session = nil
+        voice?.close()
+        voice = nil
+        speaking = false
         peer?.close()
         peer = nil
         hands = nil
@@ -243,7 +268,9 @@ extension SkydiveController: SkydiveLink {
         guard let hands, let client = RunnerClient.configured() else { return }
         logger.notice("Session live")
         phase = .live
-        peer?.setMicOn(!muted)
+        applyMic()
+        let outputs = AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType.rawValue).joined(separator: ",")
+        logger.notice("Audio out: \(outputs, privacy: .public)")
         // ChatGPT starts from the home screen rather than this app.
         hands.key(KeyChord(key: "go_home")) { _ in }
         capture(client)
@@ -263,6 +290,8 @@ extension SkydiveController: SkydiveLink {
     }
 
     func wantFrame() { nudge.poke() }
+
+    func reply(_ text: String) { voice?.say(text) }
 
     func log(_ line: String) { logger.debug("\(line, privacy: .public)") }
 }

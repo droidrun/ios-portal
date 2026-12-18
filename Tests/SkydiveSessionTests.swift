@@ -116,6 +116,8 @@ private final class Rig: SkydiveDevice, SkydiveLink {
     }
 
     func wantFrame() { frames += 1 }
+    var replies: [String] = []
+    func reply(_ text: String) { replies.append(text) }
     func log(_ line: String) { logs.append(line) }
 
     // MARK: Helpers
@@ -386,6 +388,24 @@ final class SkydiveSessionTests: XCTestCase {
         rig.ready((10, #"{"type":"computer.annotations.clear"}"#), (10, #"{"type":"computer.ink","tool":"pen","points":["1,1","2,2"]}"#))
         XCTAssertTrue(rig.actions.isEmpty)
         XCTAssertEqual(rig.results(), ["succeeded", "failed"])
+    }
+
+    func testLabelsAreReadAloud() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, #"{"type":"computer.label","text":"Which one?"}"#))
+        rig.receive(#"{"type":"computer.label.updated","label":{"text":"Opening Settings"}}"#)
+        XCTAssertEqual(rig.replies, ["Which one?", "Opening Settings"])
+    }
+
+    func testSafetyNoticeIsNotReadAloud() {
+        let rig = Rig()
+        rig.start()
+        rig.receive(#"{"type":"computer.safety.started","check_id":"s1"}"#)
+        rig.receive(#"{"type":"computer.label.updated","label":{"text":"Hidden while checking"}}"#)
+        XCTAssertTrue(rig.actions.contains("banner \(SkydiveSession.safetyBanner)"))
+        XCTAssertTrue(rig.replies.isEmpty)
     }
 
     func testVoiceStopEndsOnlyTheTurn() {

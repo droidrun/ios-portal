@@ -31,6 +31,8 @@ protocol SkydiveLink: AnyObject {
     func after(_ ms: Int64, _ block: @escaping () -> Void) -> () -> Void
     /// Ask for a new picture of the screen as soon as possible.
     func wantFrame()
+    /// Words ChatGPT shows the user, for reading aloud.
+    func reply(_ text: String)
     func log(_ line: String)
 }
 
@@ -282,7 +284,9 @@ final class SkydiveSession {
         if safetyCheck != nil || pending != nil { return }
         let raw = m.obj("label")?.str("text") ?? (m["label"] as? String) ?? m.str("text")
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.isEmpty && text.count <= 8192 { device.banner(text) }
+        if text.isEmpty || text.count > 8192 { return }
+        device.banner(text)
+        link.reply(text)
     }
 
     private func onError(_ m: JSON) {
@@ -474,6 +478,7 @@ final class SkydiveSession {
             let text = c.str("text").trimmingCharacters(in: .whitespacesAndNewlines)
             if text.isEmpty || text.count > 8192 { return done(.failed) }
             device.banner(text)
+            link.reply(text)
             done(.succeeded)
         case "computer.annotations.clear": done(.succeeded)
         default: done(.failed) // computer.ink too: drawing isn't offered on iOS.

@@ -29,8 +29,13 @@ This builds the app and the runner, starts the runner on that Simulator and open
 2. Tap **Talk to ChatGPT** and allow the microphone. Skydive goes to the home screen and listens.
 3. Say what you want done, for example "open Calculator and work out 12 times 34".
 
-The card shows what ChatGPT is doing. Come back to Skydive to stop, or to turn the microphone off.
-A session ends after 30 minutes, when ChatGPT hangs up, or when the runner stops.
+The card shows what ChatGPT is doing, and its replies are read aloud. Come back to Skydive to stop, or to
+turn the microphone off. A session ends after 30 minutes, when ChatGPT hangs up, or when the runner stops.
+
+Replies are spoken by [Phonon](https://huggingface.co/litert-community/phonon-31m-en) on the device, through
+MediaPipe. Its 87 MB model is downloaded once, never over cellular or in Low Data Mode; until it is there, the
+best installed system voice speaks. The microphone pauses while a reply is read, so ChatGPT doesn't hear
+itself. In the options, **While ChatGPT speaks → Keep listening** leaves it on so you can interrupt.
 
 ## Run it on an iPhone or iPad
 
@@ -49,6 +54,8 @@ The runner keeps working while the phone is unplugged, until it is stopped or th
 - No drawing on screen: iOS can't draw over other apps, so the session doesn't offer it to ChatGPT.
 - Portrait only. A drag is played back in one go when ChatGPT lets go.
 - Hardware-key shortcuts (Cmd+A, arrows) need a text field that takes hardware keys.
+- Keep listening counts on echo cancellation, but replies are played outside WebRTC's voice processing, so
+  the phone may hear them.
 
 ## Develop
 

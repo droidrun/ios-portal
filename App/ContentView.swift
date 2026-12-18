@@ -155,6 +155,18 @@ struct OptionsSheet: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 }
+                Section {
+                    Picker("While ChatGPT speaks", selection: $skydive.keepListening) {
+                        Text("Pause the microphone").tag(false)
+                        Text("Keep listening").tag(true)
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } header: {
+                    Text("While ChatGPT speaks")
+                } footer: {
+                    Text("Keep listening lets you interrupt ChatGPT. It relies on the phone's echo cancellation, so some phones may hear ChatGPT's own voice.")
+                }
                 if skydive.signedIn {
                     Section {
                         Button("Sign out", role: .destructive) {
@@ -170,6 +182,5 @@ struct OptionsSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } }
             }
         }
-        .presentationDetents([.medium])
     }
 }

@@ -16,6 +16,9 @@ packages:
   WebRTC:
     url: https://github.com/stasel/WebRTC.git
     exactVersion: "159.0.0"
+  MediaPipe:
+    url: https://github.com/google-ai-edge/mediapipe
+    exactVersion: "1.4.0"
 targets:
   Skydive:
     type: application
@@ -25,6 +28,8 @@ targets:
       - Shared
     dependencies:
       - package: WebRTC
+      - package: MediaPipe
+        product: MediaPipeTasksAudio
     info:
       path: App/Info.plist
       properties:
