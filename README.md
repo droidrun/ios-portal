@@ -32,11 +32,13 @@ This builds the app and the runner, starts the runner on that Simulator and open
 The card shows what ChatGPT is doing, and its replies are read aloud. Come back to Skydive to stop, or to
 turn the microphone off. A session ends after 30 minutes, when ChatGPT hangs up, or when the runner stops.
 
-Replies are spoken by [Phonon](https://huggingface.co/litert-community/phonon-31m-en) on the device, through
-MediaPipe. Its 87 MB model is downloaded once, never over cellular or in Low Data Mode; until it is there, the
-best installed system voice speaks. The microphone pauses while a reply is read, so ChatGPT doesn't hear
-itself. In the options, **While ChatGPT speaks → Keep listening** leaves it on so you can interrupt. A reply
-stops as soon as ChatGPT starts answering something new; noise in the room never cuts it.
+English replies are spoken by [Phonon](https://huggingface.co/litert-community/phonon-31m-en) on the device,
+through MediaPipe. Its 87 MB model is downloaded once, never over cellular or in Low Data Mode; until it is
+there, the best installed system voice speaks. Replies in other languages are read by the system voice in
+their own language when a voice for it is installed. The microphone pauses while a reply is read, so ChatGPT
+doesn't hear itself. In the options, **While ChatGPT speaks → Keep listening** leaves it on so you can
+interrupt. A reply stops when ChatGPT answers something new: right after a typed instruction, or at its first
+words after a pause. Taps after a pause, as between moves in a game, and noise in the room never cut it.
 
 ## Run it on an iPhone or iPad
 

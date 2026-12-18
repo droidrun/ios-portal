@@ -4,8 +4,9 @@ import NaturalLanguage
 /// Which language a reply is read in.
 enum ReplyLanguage {
     private static let sure = 0.5
-    /// Short plain text is easy to misjudge, so only a firm guess turns it away from English.
-    private static let firm = 0.8
+    /// Short plain text is easy to misjudge ("Hi" reads as Catalan at 0.8), so only a firm guess turns it
+    /// away from English.
+    private static let firm = 0.9
 
     static func detect(_ text: String) -> String? {
         let recognizer = NLLanguageRecognizer()

@@ -14,6 +14,9 @@ final class ReplyLanguageTests: XCTestCase {
     func testOnlyAFirmGuessTurnsPlainTextAwayFromEnglish() {
         XCTAssertEqual(ReplyLanguage.pick([("es", 0.9)], text: "Abre el reloj"), "es")
         XCTAssertEqual(ReplyLanguage.pick([("de", 0.7)], text: "Bald fertig"), "en")
+        XCTAssertEqual(ReplyLanguage.pick([("ca", 0.8)], text: "Hi"), "en")
+        XCTAssertEqual(ReplyLanguage.detect("Hi"), "en")
+        XCTAssertEqual(ReplyLanguage.detect("Abre el reloj"), "es")
     }
 
     func testUnsureGuessOnOtherTextKeepsTheDefault() {
