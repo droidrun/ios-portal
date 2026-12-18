@@ -9,8 +9,8 @@ final class SpokenRepliesTests: XCTestCase {
         XCTAssertTrue(r.offer("  Opening\n Settings ", nowNs: 0))
         XCTAssertFalse(r.offer("opening settings", nowNs: 1 * s))
         XCTAssertTrue(r.offer("Done", nowNs: 2 * s))
-        XCTAssertEqual(r.next(), "Opening Settings")
-        XCTAssertEqual(r.next(), "Done")
+        XCTAssertEqual(r.next()?.text, "Opening Settings")
+        XCTAssertEqual(r.next()?.text, "Done")
         XCTAssertNil(r.next())
     }
 
@@ -24,7 +24,7 @@ final class SpokenRepliesTests: XCTestCase {
     func testDropsTheOldestWhenRepliesPileUp() {
         let r = SpokenReplies(backlog: 2)
         for t in ["one", "two", "three"] { r.offer(t, nowNs: 0) }
-        XCTAssertEqual(Array(sequence(first: r.next(), next: { _ in r.next() }).compactMap { $0 }), ["two", "three"])
+        XCTAssertEqual(Array(sequence(first: r.next(), next: { _ in r.next() }).compactMap { $0?.text }), ["two", "three"])
     }
 
     func testSkipsTextWithNothingToSayAndCapsLength() {
@@ -32,7 +32,7 @@ final class SpokenRepliesTests: XCTestCase {
         XCTAssertFalse(r.offer("  …  ", nowNs: 0))
         XCTAssertFalse(r.offer("", nowNs: 0))
         XCTAssertTrue(r.offer(String(repeating: "a", count: 1000), nowNs: 0))
-        XCTAssertEqual(r.next()?.count, SpokenReplies.maxChars)
+        XCTAssertEqual(r.next()?.text.count, SpokenReplies.maxChars)
     }
 
     func testClearForgetsWhatWasWaiting() {
@@ -40,5 +40,17 @@ final class SpokenRepliesTests: XCTestCase {
         r.offer("one", nowNs: 0)
         r.clear()
         XCTAssertNil(r.next())
+    }
+
+    func testClearMakesATakenReplyStale() {
+        let r = SpokenReplies()
+        r.offer("old answer", nowNs: 0)
+        let taken = r.next()!
+        XCTAssertEqual(taken.generation, r.generation)
+        // A hush after the reply left the queue but before it was spoken.
+        r.clear()
+        XCTAssertNotEqual(taken.generation, r.generation)
+        r.offer("new answer", nowNs: 0)
+        XCTAssertEqual(r.next()?.generation, r.generation)
     }
 }

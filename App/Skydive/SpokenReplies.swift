@@ -5,6 +5,15 @@ import Foundation
 final class SpokenReplies {
     static let maxChars = 600
 
+    /// A reply taken from the queue, with the generation it was taken in.
+    struct Reply: Equatable {
+        let text: String
+        let generation: Int
+    }
+
+    /// Bumped by `clear()`: a reply taken in an older generation is no longer wanted.
+    private(set) var generation = 0
+
     private let repeatNs: Int64
     private let backlog: Int
     private var said: [(key: String, at: Int64)] = []
@@ -29,11 +38,13 @@ final class SpokenReplies {
         return true
     }
 
-    func next() -> String? {
-        pending.isEmpty ? nil : pending.removeFirst()
+    func next() -> Reply? {
+        pending.isEmpty ? nil : Reply(text: pending.removeFirst(), generation: generation)
     }
 
+    /// Drops the replies waiting, and makes those already taken stale.
     func clear() {
         pending.removeAll()
+        generation += 1
     }
 }

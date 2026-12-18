@@ -1,10 +1,10 @@
 import AVFAudio
 import Foundation
 import MediaPipeTasksAudio
-import NaturalLanguage
 import os
 
-/// Reads ChatGPT's replies aloud: Phonon on the phone once its model is here, the system voice until then.
+/// Reads ChatGPT's replies aloud: English with Phonon once its model is here, the rest (and English until
+/// then) with the system voice in the reply's language.
 /// `speaking` turns true before a run of replies and false after it, so the microphone can rest meanwhile.
 @MainActor
 final class SkydiveVoice {
@@ -17,8 +17,6 @@ final class SkydiveVoice {
     private var loop: Task<Void, Never>?
     private var wake: CheckedContinuation<Void, Never>?
     private var closed = false
-    /// Bumped by `hush()`; a reply started under an older value stops.
-    private var cut = 0
 
     init(speaking: @escaping (Bool) -> Void) {
         self.speaking = speaking
@@ -35,7 +33,6 @@ final class SkydiveVoice {
     /// ChatGPT moved on to a new request: stop the reply being read and drop the ones waiting.
     func hush() {
         if closed { return }
-        cut += 1
         replies.clear()
         phonon.interrupt()
         system.stop()
@@ -54,46 +51,47 @@ final class SkydiveVoice {
 
     private func run() async {
         while !closed {
-            guard var text = await nextReply() else { break }
+            guard var reply = await nextReply() else { break }
             speaking(true)
             while !closed {
-                await speak(text)
+                await speak(reply)
                 if let more = replies.next() {
-                    text = more
+                    reply = more
                     continue
                 }
                 // A short pause lets the room go quiet before the microphone listens again.
                 try? await Task.sleep(nanoseconds: Self.tailMs * 1_000_000)
                 guard !closed, let more = replies.next() else { break }
-                text = more
+                reply = more
             }
             speaking(false)
         }
     }
 
-    private func nextReply() async -> String? {
+    private func nextReply() async -> SpokenReplies.Reply? {
         while !closed {
-            if let text = replies.next() { return text }
+            if let reply = replies.next() { return reply }
             await withCheckedContinuation { wake = $0 }
         }
         return nil
     }
 
-    private func speak(_ text: String) async {
-        let turn = cut
+    private func speak(_ reply: SpokenReplies.Reply) async {
+        let text = reply.text
+        let language = ReplyLanguage.detect(text)
         let started = uptimeNs()
         var engine = "the system voice"
         defer {
             let ms = (uptimeNs() - started) / 1_000_000
-            if !closed && cut != turn {
+            if !closed && !live(reply) {
                 logger.notice("Stopped: ChatGPT moved on (\(engine, privacy: .public), after \(ms) ms)")
             } else if !closed {
-                logger.notice("Said \(text.count) characters with \(engine, privacy: .public) in \(ms) ms")
+                logger.notice("Said \(text.count) characters (\(language ?? "default", privacy: .public)) with \(engine, privacy: .public) in \(ms) ms")
             }
         }
-        // Phonon only speaks English; anything else goes to the system voice.
-        let english = !text.unicodeScalars.contains { $0.value > 127 && CharacterSet.letters.contains($0) }
-        if english {
+        // A hush may land after the reply left the queue but before it is said.
+        guard live(reply) else { return }
+        if ReplyLanguage.forPhonon(language, text) {
             phonon.prepare()
             do {
                 engine = "Phonon"
@@ -101,14 +99,14 @@ final class SkydiveVoice {
                 engine = "the system voice"
             } catch {
                 engine = "the system voice"
-                if live(turn) { logger.warning("Phonon failed: \(error.localizedDescription, privacy: .public)") }
+                if live(reply) { logger.warning("Phonon failed: \(error.localizedDescription, privacy: .public)") }
             }
         }
         // Words cut off by a new answer aren't picked up by the other voice.
-        if live(turn) { await system.speak(text, english: english) }
+        if live(reply) { await system.speak(text, language: language) }
     }
 
-    private func live(_ turn: Int) -> Bool { !closed && cut == turn }
+    private func live(_ reply: SpokenReplies.Reply) -> Bool { !closed && reply.generation == replies.generation }
 }
 
 /// Phonon through MediaPipe, played through its own audio engine.
@@ -263,7 +261,7 @@ private final class SpeechPlayer {
     }
 }
 
-/// The system voice: the best installed English voice for English, otherwise one for the text's language.
+/// The system voice: the best installed voice for the reply's language, or the default voice without one.
 @MainActor
 private final class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
@@ -276,9 +274,9 @@ private final class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
         synthesizer.delegate = self
     }
 
-    func speak(_ text: String, english: Bool) async {
+    func speak(_ text: String, language: String?) async {
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = Self.voice(for: text, english: english)
+        utterance.voice = language.flatMap(Self.voice(for:))
         await withCheckedContinuation { c in
             done = c
             current = ObjectIdentifier(utterance)
@@ -316,12 +314,12 @@ private final class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
         }
     }
 
-    static func voice(for text: String, english: Bool) -> AVSpeechSynthesisVoice? {
-        let language = english ? "en-US" : (NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue ?? "en-US")
+    static func voice(for language: String) -> AVSpeechSynthesisVoice? {
+        let tag = ReplyLanguage.voiceTag(language)
         let candidates = AVSpeechSynthesisVoice.speechVoices().filter {
-            ($0.language == language || $0.language.hasPrefix(language + "-"))
+            ($0.language == tag || $0.language.hasPrefix(tag + "-"))
                 && !$0.voiceTraits.contains(.isNoveltyVoice) && !$0.voiceTraits.contains(.isPersonalVoice)
         }
-        return candidates.max { $0.quality.rawValue < $1.quality.rawValue } ?? AVSpeechSynthesisVoice(language: language)
+        return candidates.max { $0.quality.rawValue < $1.quality.rawValue } ?? AVSpeechSynthesisVoice(language: tag)
     }
 }

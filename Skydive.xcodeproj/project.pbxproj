@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0413AD12537A650AD6DB16A7 /* LoopbackHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21932466FDA6D80FC925D933 /* LoopbackHTTP.swift */; };
 		1A6B06EC0BF7A25B223D1356 /* PicturesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E95ECB9DFDB88381AE3855 /* PicturesTests.swift */; };
+		1C99494D96B949852C2AA66E /* ReplyLanguageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B704F39D73D79316DC2B918F /* ReplyLanguageTests.swift */; };
 		3294CCDE1955B6D4770455B0 /* SkydiveController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E2F4B6A198A865AB830D59 /* SkydiveController.swift */; };
 		32BAE01309E01CDB056B5886 /* SpokenRepliesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14E453F51AF8B38DDF1DAAB4 /* SpokenRepliesTests.swift */; };
 		39C558D516E5A8DA3349B6B5 /* SkydivePeer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 411C695737D9F4DE493FE1CF /* SkydivePeer.swift */; };
@@ -36,6 +37,7 @@
 		D81951914CBAC0E9D06F8907 /* RunnerHands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C20B6FB99BF15BD91FBBBB /* RunnerHands.swift */; };
 		DA4AE05AE4C788DA6830461C /* RunnerClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F13FAD9024179776CDF4CEDD /* RunnerClient.swift */; };
 		DFCAD4BF11271086B8C8674D /* KeyChordTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7558C6F309F2C9E0C97E64B /* KeyChordTests.swift */; };
+		E9B056B3D24CECD33B5A13F7 /* ReplyLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B1CA1E48C809B5A860557F5 /* ReplyLanguage.swift */; };
 		EA5FDA9E84F639553BBCD4B9 /* Clock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4026F00EE1CE8C31B6EAECF2 /* Clock.swift */; };
 		F75CA6F51CE002156A3B0030 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F33B30AFF2E55F242BE148A /* Theme.swift */; };
 		F96420F6ECE858BC3296B756 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 3277746796370718EF25F941 /* WebRTC */; };
@@ -64,6 +66,7 @@
 		207B505073D7A422808C0D02 /* CaptureStamp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureStamp.swift; sourceTree = "<group>"; };
 		21932466FDA6D80FC925D933 /* LoopbackHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopbackHTTP.swift; sourceTree = "<group>"; };
 		263240FD396F078F939A74E4 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		2B1CA1E48C809B5A860557F5 /* ReplyLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyLanguage.swift; sourceTree = "<group>"; };
 		2F0F2A52C9E88A1214DC1499 /* EventSynth.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = EventSynth.h; sourceTree = "<group>"; };
 		2FC957BD62A2523341D621A0 /* SkydiveSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveSession.swift; sourceTree = "<group>"; };
 		4026F00EE1CE8C31B6EAECF2 /* Clock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Clock.swift; sourceTree = "<group>"; };
@@ -81,6 +84,7 @@
 		9E7FB1E3A837EC6DB1A22CED /* SkydiveSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveSessionTests.swift; sourceTree = "<group>"; };
 		9F9FA28BF57F3F1A2E53C8B7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B0BF144599B199CDB54E1ED7 /* Signaling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Signaling.swift; sourceTree = "<group>"; };
+		B704F39D73D79316DC2B918F /* ReplyLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyLanguageTests.swift; sourceTree = "<group>"; };
 		C6AF0F9D0E9D51A96FE4DE07 /* CaptureStampTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureStampTests.swift; sourceTree = "<group>"; };
 		DE73BA85462B6CB0C7FCFF2D /* ChatGptAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGptAccount.swift; sourceTree = "<group>"; };
 		E33ADC0EA91F6BDF855BE05D /* SpokenReplies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpokenReplies.swift; sourceTree = "<group>"; };
@@ -129,6 +133,7 @@
 				FA15A5AC7F6640717D36F257 /* KeyChord.swift */,
 				E67D9B09C7C44C35309CFF66 /* PhononModel.swift */,
 				4699A7AC706AB14C4D3D157A /* Pictures.swift */,
+				2B1CA1E48C809B5A860557F5 /* ReplyLanguage.swift */,
 				F13FAD9024179776CDF4CEDD /* RunnerClient.swift */,
 				96C20B6FB99BF15BD91FBBBB /* RunnerHands.swift */,
 				B0BF144599B199CDB54E1ED7 /* Signaling.swift */,
@@ -178,6 +183,7 @@
 				C6AF0F9D0E9D51A96FE4DE07 /* CaptureStampTests.swift */,
 				E7558C6F309F2C9E0C97E64B /* KeyChordTests.swift */,
 				E6E95ECB9DFDB88381AE3855 /* PicturesTests.swift */,
+				B704F39D73D79316DC2B918F /* ReplyLanguageTests.swift */,
 				55124D7BF705E99D28CFD3BC /* SignalingTests.swift */,
 				9E7FB1E3A837EC6DB1A22CED /* SkydiveSessionTests.swift */,
 				14E453F51AF8B38DDF1DAAB4 /* SpokenRepliesTests.swift */,
@@ -334,6 +340,7 @@
 				B9D64D49AF609187CEC262E9 /* CaptureStampTests.swift in Sources */,
 				DFCAD4BF11271086B8C8674D /* KeyChordTests.swift in Sources */,
 				1A6B06EC0BF7A25B223D1356 /* PicturesTests.swift in Sources */,
+				1C99494D96B949852C2AA66E /* ReplyLanguageTests.swift in Sources */,
 				606231F2D017AF7DBB5E0783 /* SignalingTests.swift in Sources */,
 				5886080962681720F2EB7BF4 /* SkydiveSessionTests.swift in Sources */,
 				32BAE01309E01CDB056B5886 /* SpokenRepliesTests.swift in Sources */,
@@ -353,6 +360,7 @@
 				0413AD12537A650AD6DB16A7 /* LoopbackHTTP.swift in Sources */,
 				D22E5F06260DE4CA831EE756 /* PhononModel.swift in Sources */,
 				8FED192639F4180639E2B95F /* Pictures.swift in Sources */,
+				E9B056B3D24CECD33B5A13F7 /* ReplyLanguage.swift in Sources */,
 				DA4AE05AE4C788DA6830461C /* RunnerClient.swift in Sources */,
 				D81951914CBAC0E9D06F8907 /* RunnerHands.swift in Sources */,
 				5121975FBF87F461A7D7A33E /* Signaling.swift in Sources */,
