@@ -52,6 +52,8 @@ The runner keeps working while the phone is unplugged, until it is stopped or th
 ## Limits
 
 - The runner has to be started from a Mac each time; there is no App Store build.
+- While the runner runs, iOS shows "Automation Running" on screen. Apps can't hide it; it goes away when
+  the runner stops (`Ctrl-C`, or hold both volume buttons on the phone).
 - No drawing on screen: iOS can't draw over other apps, so the session doesn't offer it to ChatGPT.
 - Portrait only. A drag is played back in one go when ChatGPT lets go.
 - Hardware-key shortcuts (Cmd+A, arrows) need a text field that takes hardware keys.
