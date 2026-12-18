@@ -33,8 +33,8 @@ protocol SkydiveLink: AnyObject {
     func wantFrame()
     /// Words ChatGPT shows the user, for reading aloud.
     func reply(_ text: String)
-    /// ChatGPT started a new answer: right after a typed instruction (`typed`), or after a quiet spell,
-    /// which in voice mode is how an answer to something the user said begins.
+    /// ChatGPT started a new answer: its first output after a typed instruction (`typed`), or its first
+    /// words after a quiet spell, which in voice mode is how an answer to something the user said begins.
     func answering(typed: Bool)
     func log(_ line: String)
 }
@@ -157,6 +157,7 @@ final class SkydiveSession {
     private var handshake: (() -> Void)?
     private var awaitingAnswer = false
     private var lastOutputNs: Int64?
+    private var afterQuiet = false
 
     private var hasPointer: Bool { !pointerX.isNaN }
 
@@ -288,15 +289,26 @@ final class SkydiveSession {
         activate()
     }
 
-    /// Output from ChatGPT. Spoken requests aren't announced, so a new answer shows only as output after quiet.
+    /// Output from ChatGPT. Spoken requests aren't announced, so a new answer shows only as words after quiet.
     private func output() {
         let now = link.nowNs()
-        // Output that arrives before the typed instruction's receipt belongs to the old request.
-        let typed = awaitingAnswer && pending == nil
-        let quiet = lastOutputNs.map { now - $0 >= Self.answerGapMs * 1_000_000 } ?? false
+        if let last = lastOutputNs, now - last >= Self.answerGapMs * 1_000_000 { afterQuiet = true }
         lastOutputNs = now
-        if typed { awaitingAnswer = false }
-        if typed || quiet { link.answering(typed: typed) }
+        // Output that arrives before the typed instruction's receipt belongs to the old request.
+        if awaitingAnswer && pending == nil {
+            awaitingAnswer = false
+            afterQuiet = false
+            link.answering(typed: true)
+        }
+    }
+
+    /// Taps after a pause are the same task going on; words after one may answer something the user said.
+    private func reply(_ text: String) {
+        if afterQuiet {
+            afterQuiet = false
+            link.answering(typed: false)
+        }
+        link.reply(text)
     }
 
     private func onLabel(_ m: JSON) {
@@ -306,7 +318,7 @@ final class SkydiveSession {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty || text.count > 8192 { return }
         device.banner(text)
-        link.reply(text)
+        reply(text)
     }
 
     private func onError(_ m: JSON) {
@@ -499,7 +511,7 @@ final class SkydiveSession {
             let text = c.str("text").trimmingCharacters(in: .whitespacesAndNewlines)
             if text.isEmpty || text.count > 8192 { return done(.failed) }
             device.banner(text)
-            link.reply(text)
+            reply(text)
             done(.succeeded)
         case "computer.annotations.clear": done(.succeeded)
         default: done(.failed) // computer.ink too: drawing isn't offered on iOS.

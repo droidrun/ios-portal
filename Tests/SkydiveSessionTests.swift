@@ -434,6 +434,23 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertEqual(rig.replies, ["A long story", "Same answer", "Done"])
     }
 
+    func testTapsAfterAQuietSpellDontCutTheReply() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, #"{"type":"computer.label","text":"Your move"}"#))
+        rig.advance(SkydiveSession.answerGapMs)
+        rig.picture(20)
+        rig.ready((20, move(1, 1)), (20, click))
+        XCTAssertTrue(rig.answers.isEmpty)
+        // The first words after the pause still count as a new answer.
+        rig.ready((20, #"{"type":"computer.label","text":"I won"}"#))
+        rig.advance(SkydiveSession.resultAfterInputMs)
+        XCTAssertEqual(rig.replies, ["Your move", "I won"])
+        XCTAssertEqual(rig.answers.map(\.replies), [1])
+        XCTAssertEqual(rig.answers.map(\.typed), [false])
+    }
+
     func testCommandsWithoutNewInputOrQuietAreNoNewAnswer() {
         let rig = Rig()
         rig.start()
