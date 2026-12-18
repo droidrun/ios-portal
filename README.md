@@ -35,7 +35,8 @@ turn the microphone off. A session ends after 30 minutes, when ChatGPT hangs up,
 Replies are spoken by [Phonon](https://huggingface.co/litert-community/phonon-31m-en) on the device, through
 MediaPipe. Its 87 MB model is downloaded once, never over cellular or in Low Data Mode; until it is there, the
 best installed system voice speaks. The microphone pauses while a reply is read, so ChatGPT doesn't hear
-itself. In the options, **While ChatGPT speaks → Keep listening** leaves it on so you can interrupt.
+itself. In the options, **While ChatGPT speaks → Keep listening** leaves it on so you can interrupt. A reply
+stops as soon as ChatGPT starts answering something new; noise in the room never cuts it.
 
 ## Run it on an iPhone or iPad
 

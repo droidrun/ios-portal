@@ -17,6 +17,8 @@ final class SkydiveVoice {
     private var loop: Task<Void, Never>?
     private var wake: CheckedContinuation<Void, Never>?
     private var closed = false
+    /// Bumped by `hush()`; a reply started under an older value stops.
+    private var cut = 0
 
     init(speaking: @escaping (Bool) -> Void) {
         self.speaking = speaking
@@ -28,6 +30,15 @@ final class SkydiveVoice {
         guard !closed, replies.offer(text, nowNs: uptimeNs()) else { return }
         wake?.resume()
         wake = nil
+    }
+
+    /// ChatGPT moved on to a new request: stop the reply being read and drop the ones waiting.
+    func hush() {
+        if closed { return }
+        cut += 1
+        replies.clear()
+        phonon.interrupt()
+        system.stop()
     }
 
     /// Stops talking at once.
@@ -69,6 +80,8 @@ final class SkydiveVoice {
     }
 
     private func speak(_ text: String) async {
+        let turn = cut
+        defer { if !closed && cut != turn { logger.debug("Stopped: ChatGPT moved on") } }
         // Phonon only speaks English; anything else goes to the system voice.
         let english = !text.unicodeScalars.contains { $0.value > 127 && CharacterSet.letters.contains($0) }
         if english {
@@ -76,11 +89,14 @@ final class SkydiveVoice {
             do {
                 if try await phonon.speak(text) { return }
             } catch {
-                logger.warning("Phonon failed: \(error.localizedDescription, privacy: .public)")
+                if live(turn) { logger.warning("Phonon failed: \(error.localizedDescription, privacy: .public)") }
             }
         }
-        if !closed { await system.speak(text, english: english) }
+        // Words cut off by a new answer aren't picked up by the other voice.
+        if live(turn) { await system.speak(text, english: english) }
     }
+
+    private func live(_ turn: Int) -> Bool { !closed && cut == turn }
 }
 
 /// Phonon through MediaPipe, played through its own audio engine.
@@ -92,6 +108,7 @@ private final class PhononVoice {
     private var loading = false
     private var failed = false
     private var stopped = false
+    private var generation = 0
 
     func prepare() {
         guard tts == nil, !loading, !failed, !stopped, PhononModel.ready else { return }
@@ -125,13 +142,14 @@ private final class PhononVoice {
         }
     }
 
-    /// Says `text`, or returns false when Phonon isn't ready yet.
+    /// Says `text`, or returns false when Phonon isn't ready yet. An interrupted reply counts as said.
     func speak(_ text: String) async throws -> Bool {
         guard let tts, !stopped else { return false }
+        let turn = generation
         let started = uptimeNs()
         var first = true
         for try await chunk in tts.synthesizeStream(text) {
-            if stopped || Task.isCancelled { break }
+            if stopped || generation != turn || Task.isCancelled { break }
             if chunk.samples.isEmpty { continue }
             try player.enqueue(chunk.samples, rate: Double(chunk.sampleRateHz))
             if first {
@@ -143,8 +161,15 @@ private final class PhononVoice {
         return true
     }
 
+    /// Drops what is being said; the next reply speaks normally.
+    func interrupt() {
+        generation += 1
+        player.flush()
+    }
+
     func stop() {
         stopped = true
+        generation += 1
         tts?.cancel()
         player.stop()
     }
@@ -157,6 +182,7 @@ private final class SpeechPlayer {
     private let node = AVAudioPlayerNode()
     private var format: AVAudioFormat?
     private var queued = 0
+    private var epoch = 0
     private var drained: CheckedContinuation<Void, Never>?
 
     func enqueue(_ samples: [Float], rate: Double) throws {
@@ -166,8 +192,9 @@ private final class SpeechPlayer {
         buffer.frameLength = buffer.frameCapacity
         samples.withUnsafeBufferPointer { channel.update(from: $0.baseAddress!, count: samples.count) }
         queued += 1
+        let mine = epoch
         node.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
-            onMain { self?.played() }
+            onMain { self?.played(mine) }
         }
     }
 
@@ -177,9 +204,21 @@ private final class SpeechPlayer {
         await withCheckedContinuation { drained = $0 }
     }
 
+    /// Drops everything queued at once and stays ready for more.
+    func flush() {
+        guard engine.isRunning else { return }
+        reset()
+        node.play()
+    }
+
     func stop() {
-        node.stop()
+        reset()
         engine.stop()
+    }
+
+    private func reset() {
+        epoch += 1
+        if format != nil { node.stop() }
         queued = 0
         drained?.resume()
         drained = nil
@@ -202,8 +241,8 @@ private final class SpeechPlayer {
         return wanted
     }
 
-    private func played() {
-        guard queued > 0 else { return }
+    private func played(_ from: Int) {
+        guard from == epoch, queued > 0 else { return }
         queued -= 1
         if queued == 0 {
             drained?.resume()
@@ -217,6 +256,7 @@ private final class SpeechPlayer {
 private final class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
     private var done: CheckedContinuation<Void, Never>?
+    private var current: ObjectIdentifier?
     private var guardTimer: (() -> Void)?
 
     override init() {
@@ -229,6 +269,7 @@ private final class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
         utterance.voice = Self.voice(for: text, english: english)
         await withCheckedContinuation { c in
             done = c
+            current = ObjectIdentifier(utterance)
             // Speech runs near 15 characters a second; this only guards against a lost callback.
             guardTimer = onMain(after: 5_000 + Int64(text.count) * 150) { [weak self] in self?.finish() }
             synthesizer.speak(utterance)
@@ -241,6 +282,7 @@ private final class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     private func finish() {
+        current = nil
         guardTimer?()
         guardTimer = nil
         done?.resume()
@@ -248,11 +290,18 @@ private final class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
-        onMain { [weak self] in self?.finish() }
+        ended(ObjectIdentifier(u))
     }
 
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {
-        onMain { [weak self] in self?.finish() }
+        ended(ObjectIdentifier(u))
+    }
+
+    /// A late callback for a cut-off utterance must not end the next one.
+    private nonisolated func ended(_ id: ObjectIdentifier) {
+        onMain { [weak self] in
+            if self?.current == id { self?.finish() }
+        }
     }
 
     static func voice(for text: String, english: Bool) -> AVSpeechSynthesisVoice? {

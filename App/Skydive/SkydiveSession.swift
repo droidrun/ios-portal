@@ -33,6 +33,9 @@ protocol SkydiveLink: AnyObject {
     func wantFrame()
     /// Words ChatGPT shows the user, for reading aloud.
     func reply(_ text: String)
+    /// ChatGPT started a new answer: right after a typed instruction (`typed`), or after a quiet spell,
+    /// which in voice mode is how an answer to something the user said begins.
+    func answering(typed: Bool)
     func log(_ line: String)
 }
 
@@ -61,6 +64,8 @@ final class SkydiveSession {
     }
 
     static let handshakeMs: Int64 = 15_000
+    /// Silence from ChatGPT that separates one answer from the next.
+    static let answerGapMs: Int64 = 2_000
     static let holdLimitMs: Int64 = 10_000
     static let tapMs: Int64 = 45
     static let longPressMs: Int64 = 600
@@ -150,6 +155,8 @@ final class SkydiveSession {
     private var scrolled = Set<Int64>()
     private var sleeping: (cancel: () -> Void, done: (Status) -> Void)?
     private var handshake: (() -> Void)?
+    private var awaitingAnswer = false
+    private var lastOutputNs: Int64?
 
     private var hasPointer: Bool { !pointerX.isNaN }
 
@@ -222,6 +229,7 @@ final class SkydiveSession {
             "submission_id": submissionId,
         ])
         if !sent { return false }
+        awaitingAnswer = true
         pending = Pending(eventId: eventId, submissionId: submissionId,
                           cancel: link.after(Self.handshakeMs) { [self] in end("ChatGPT didn't receive the message", accessDenied: false) })
         if active { interrupt("new instruction") }
@@ -280,7 +288,19 @@ final class SkydiveSession {
         activate()
     }
 
+    /// Output from ChatGPT. Spoken requests aren't announced, so a new answer shows only as output after quiet.
+    private func output() {
+        let now = link.nowNs()
+        // Output that arrives before the typed instruction's receipt belongs to the old request.
+        let typed = awaitingAnswer && pending == nil
+        let quiet = lastOutputNs.map { now - $0 >= Self.answerGapMs * 1_000_000 } ?? false
+        lastOutputNs = now
+        if typed { awaitingAnswer = false }
+        if typed || quiet { link.answering(typed: typed) }
+    }
+
     private func onLabel(_ m: JSON) {
+        output()
         if safetyCheck != nil || pending != nil { return }
         let raw = m.obj("label")?.str("text") ?? (m["label"] as? String) ?? m.str("text")
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -314,6 +334,7 @@ final class SkydiveSession {
         lastBatch = seq
         guard let updates = m.arr("updates") else { return }
         let list = updates.prefix(128).map { $0 as? JSON }
+        if !list.isEmpty { output() }
         // A turn's end runs after the commands before it in its batch, but nothing queued earlier.
         let ending = list.contains { u in
             guard let u, u.str("op") == "ready" else { return false }

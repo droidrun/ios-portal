@@ -118,6 +118,9 @@ private final class Rig: SkydiveDevice, SkydiveLink {
     func wantFrame() { frames += 1 }
     var replies: [String] = []
     func reply(_ text: String) { replies.append(text) }
+    /// Each new answer: how many replies came before it, and whether it followed typing.
+    var answers: [(replies: Int, typed: Bool)] = []
+    func answering(typed: Bool) { answers.append((replies.count, typed)) }
     func log(_ line: String) { logs.append(line) }
 
     // MARK: Helpers
@@ -397,6 +400,47 @@ final class SkydiveSessionTests: XCTestCase {
         rig.ready((10, #"{"type":"computer.label","text":"Which one?"}"#))
         rig.receive(#"{"type":"computer.label.updated","label":{"text":"Opening Settings"}}"#)
         XCTAssertEqual(rig.replies, ["Which one?", "Opening Settings"])
+        XCTAssertTrue(rig.answers.isEmpty)
+    }
+
+    func testTypedInstructionIsAnsweredByTheFirstOutputAfterItsReceipt() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, #"{"type":"computer.label","text":"Opening Settings"}"#))
+        XCTAssertTrue(rig.session.say("Open Clock instead"))
+        let typed = rig.sent.last!
+        // Output still on its way before ChatGPT has the instruction belongs to the old request.
+        rig.receive(#"{"type":"computer.commands","batch_seq":1,"updates":[{"op":"begin","command_id":"b1","command_type":"computer.move"}]}"#)
+        rig.receive(Json.string(["type": "input.accepted", "client_event_id": typed.str("event_id"), "delivery": "inference_transport"] as JSON))
+        XCTAssertTrue(rig.answers.isEmpty)
+        rig.ready((10, move(1, 1)))
+        rig.ready((10, move(2, 2)))
+        XCTAssertEqual(rig.answers.map(\.replies), [1])
+        XCTAssertEqual(rig.answers.map(\.typed), [true])
+    }
+
+    func testOutputAfterAQuietSpellIsANewAnswer() {
+        let rig = Rig()
+        rig.start()
+        rig.receive(#"{"type":"computer.label.updated","label":{"text":"A long story"}}"#)
+        rig.advance(SkydiveSession.answerGapMs - 1)
+        rig.receive(#"{"type":"computer.label.updated","label":{"text":"Same answer"}}"#)
+        XCTAssertTrue(rig.answers.isEmpty)
+        rig.advance(SkydiveSession.answerGapMs)
+        rig.receive(#"{"type":"computer.label.updated","label":{"text":"Done"}}"#)
+        XCTAssertEqual(rig.answers.map(\.replies), [2])
+        XCTAssertEqual(rig.answers.map(\.typed), [false])
+        XCTAssertEqual(rig.replies, ["A long story", "Same answer", "Done"])
+    }
+
+    func testCommandsWithoutNewInputOrQuietAreNoNewAnswer() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(1, 1)))
+        rig.ready((10, move(2, 2)), (10, click))
+        XCTAssertTrue(rig.answers.isEmpty)
     }
 
     func testSafetyNoticeIsNotReadAloud() {

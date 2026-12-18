@@ -293,6 +293,11 @@ extension SkydiveController: SkydiveLink {
 
     func reply(_ text: String) { voice?.say(text) }
 
+    func answering(typed: Bool) {
+        // With the microphone paused the user can't speak over a reply, so a quiet spell means nothing.
+        if typed || keepListening { voice?.hush() }
+    }
+
     func log(_ line: String) { logger.debug("\(line, privacy: .public)") }
 }
 
