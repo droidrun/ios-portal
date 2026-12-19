@@ -515,6 +515,15 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertTrue(rig.replies.isEmpty)
     }
 
+    func testSafetyNoticeComesDownWhenTheCheckEnds() {
+        let rig = Rig()
+        rig.start()
+        rig.receive(#"{"type":"computer.safety.started","check_id":"s1"}"#)
+        rig.receive(#"{"type":"computer.safety.finished","check_id":"s1","outcome":"allowed"}"#)
+        XCTAssertEqual(rig.actions.suffix(2), ["banner \(SkydiveSession.safetyBanner)", "banner "])
+        XCTAssertFalse(rig.session.closed)
+    }
+
     func testVoiceStopEndsOnlyTheTurn() {
         let rig = Rig()
         rig.start()

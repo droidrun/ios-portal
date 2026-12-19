@@ -290,7 +290,7 @@ final class SkydiveController: ObservableObject {
             PhononModel.fetch()
             voice = SkydiveVoice { [weak self] on in self?.speakingChanged(on) }
             let hands = RunnerHands(client: client, width: info.width, height: info.height)
-            hands.onBanner = { [weak self] in self?.label = $0 }
+            hands.onBanner = { [weak self] in self?.label = $0.isEmpty ? nil : $0 }
             hands.onLost = { [weak self] in self?.finish(client.lostMessage, accessDenied: false) }
             self.hands = hands
             let session = SkydiveSession(voice: true, sessionId: answer.sessionId, pictures: pictures, device: hands, link: self)

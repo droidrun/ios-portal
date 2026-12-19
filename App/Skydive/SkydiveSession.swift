@@ -23,6 +23,7 @@ protocol SkydiveDevice: AnyObject {
     func swipe(_ x1: Float, _ y1: Float, _ x2: Float, _ y2: Float, done: @escaping (Outcome) -> Void)
     func type(_ text: String, done: @escaping (Outcome) -> Void)
     func key(_ chord: KeyChord, done: @escaping (Outcome) -> Void)
+    /// Shows a note to the user. An empty text takes the note down.
     func banner(_ text: String)
     /// The session moved on: input queued for the old turn must not reach the screen.
     func interrupted()
@@ -202,6 +203,7 @@ final class SkydiveSession {
             device.banner(Self.safetyBanner)
         case "computer.safety.finished":
             safetyCheck = nil
+            device.banner("")
             let outcome = m.str("outcome")
             if outcome != "allowed" {
                 end(outcome == "blocked" ? "ChatGPT stopped for safety" : "ChatGPT's safety check didn't pass", accessDenied: false)
