@@ -81,7 +81,8 @@ final class SkydiveVoice {
 
     private func speak(_ reply: SpokenReplies.Reply) async {
         let text = reply.text
-        let language = ReplyLanguage.detect(text)
+        let reading = ReplyLanguage.reading(text)
+        let language = reading.language
         let started = uptimeNs()
         var engine = "the system voice"
         defer {
@@ -94,11 +95,11 @@ final class SkydiveVoice {
         }
         // A hush may land after the reply left the queue but before it is said.
         guard live(reply) else { return }
-        if ReplyLanguage.forPhonon(language, text) {
+        if let words = reading.phonon {
             phonon.prepare()
             do {
                 engine = "Phonon"
-                if try await phonon.speak(text) { return }
+                if try await phonon.speak(words) { return }
                 engine = "the system voice"
             } catch {
                 engine = "the system voice"

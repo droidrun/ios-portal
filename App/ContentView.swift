@@ -163,12 +163,18 @@ struct OptionsSheet: View {
                     .labelsHidden()
                 }
                 Section {
+                    Toggle("Read replies aloud", isOn: $skydive.speakReplies)
+                } footer: {
+                    Text("When this is off, replies are only shown on screen.")
+                }
+                Section {
                     Picker("While ChatGPT speaks", selection: $skydive.keepListening) {
                         Text("Keep listening").tag(true)
                         Text("Pause the microphone").tag(false)
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
+                    .disabled(!skydive.speakReplies)
                 } header: {
                     Text("While ChatGPT speaks")
                 } footer: {
@@ -178,7 +184,7 @@ struct OptionsSheet: View {
                     Section {
                         Toggle("Show replies in the Dynamic Island", isOn: $skydive.islandReplies)
                     } footer: {
-                        Text("Each reply opens the Dynamic Island for a few seconds while it is read aloud. The first time, iOS asks on the Lock Screen whether to allow Live Activities from Skydive: this is what it is for.")
+                        Text("Each reply opens the Dynamic Island for a few seconds. The first time, iOS asks on the Lock Screen whether to allow Live Activities from Skydive: this is what it is for.")
                     }
                 }
                 if skydive.signedIn {

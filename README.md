@@ -38,7 +38,9 @@ turn the microphone off. A session ends after 30 minutes, when ChatGPT hangs up,
 English replies are spoken by [Phonon](https://huggingface.co/litert-community/phonon-31m-en) on the device,
 through MediaPipe. Its 87 MB model is downloaded once, never over cellular or in Low Data Mode; until it is
 there, the best installed system voice speaks. Replies in other languages are read by the system voice in
-their own language when a voice for it is installed. The microphone stays on while a reply is read, so you can
+their own language when a voice for it is installed. An English reply with a word or two of another language
+in it, such as a name, stays with Phonon, which reads those words as plain letters. Turn **Read replies
+aloud** off in the options to have replies only shown. The microphone stays on while a reply is read, so you can
 interrupt. If ChatGPT answers its own voice, choose **While ChatGPT speaks → Pause the microphone** in the
 options: it then hears nothing until the reply ends. A reply stops when ChatGPT answers something new: right after a typed instruction, or at its first
 words after a pause. Taps after a pause, as between moves in a game, and noise in the room never cut it.

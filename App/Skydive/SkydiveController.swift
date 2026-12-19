@@ -53,7 +53,15 @@ final class SkydiveController: ObservableObject {
         }
     }
 
-    /// Shows each reply in the Dynamic Island as well as reading it aloud. On unless the user turned it off.
+    /// Reads each reply aloud. On unless the user turned it off: replies are then only shown.
+    @Published var speakReplies: Bool {
+        didSet {
+            UserDefaults.standard.set(speakReplies, forKey: "speakReplies")
+            if !speakReplies { voice?.hush() } else if phase == .live, voice == nil { startVoice() }
+        }
+    }
+
+    /// Shows each reply in the Dynamic Island. On unless the user turned it off.
     @Published var islandReplies: Bool {
         didSet {
             UserDefaults.standard.set(islandReplies, forKey: "islandReplies")
@@ -64,6 +72,8 @@ final class SkydiveController: ObservableObject {
 
     private let account = ChatGptAccount.shared
     private let island = ReplyIsland()
+    /// Replies shown without being read aloud: like spoken ones, the same reply isn't repeated.
+    private let shown = SpokenReplies()
     private var signInTask: Task<Void, Never>?
     private var connectTask: Task<Void, Never>?
     private var captureTask: Task<Void, Never>?
@@ -93,6 +103,7 @@ final class SkydiveController: ObservableObject {
         let saved = UserDefaults.standard.string(forKey: "effort") ?? "low"
         effort = Self.efforts.contains(saved) ? saved : "low"
         keepListening = UserDefaults.standard.object(forKey: "keepListening") as? Bool ?? true
+        speakReplies = UserDefaults.standard.object(forKey: "speakReplies") as? Bool ?? true
         islandReplies = UserDefaults.standard.object(forKey: "islandReplies") as? Bool ?? true
         ReplyIsland.endLeftovers()
         RunnerClient.adoptLaunchEnvironment()
@@ -287,8 +298,7 @@ final class SkydiveController: ObservableObject {
             try Task.checkCancellation()
             try await peer.answer(answer.sdp)
             try Task.checkCancellation()
-            PhononModel.fetch()
-            voice = SkydiveVoice { [weak self] on in self?.speakingChanged(on) }
+            if speakReplies { startVoice() }
             let hands = RunnerHands(client: client, width: info.width, height: info.height)
             hands.onBanner = { [weak self] in self?.label = $0.isEmpty ? nil : $0 }
             hands.onLost = { [weak self] in self?.finish(client.lostMessage, accessDenied: false) }
@@ -450,7 +460,19 @@ extension SkydiveController: SkydiveLink {
     func wantFrame() { nudge.poke() }
 
     func reply(_ text: String) {
+        guard speakReplies else {
+            if shown.offer(text, nowNs: uptimeNs()) {
+                shown.clear()
+                island.show(text)
+            }
+            return
+        }
         if voice?.say(text) == true { island.show(text) }
+    }
+
+    private func startVoice() {
+        PhononModel.fetch()
+        voice = SkydiveVoice { [weak self] on in self?.speakingChanged(on) }
     }
 
     func answering(typed: Bool) {
