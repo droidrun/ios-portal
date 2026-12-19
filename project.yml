@@ -30,6 +30,7 @@ targets:
       - package: WebRTC
       - package: MediaPipe
         product: MediaPipeTasksAudio
+      - target: SkydiveTunnel
     info:
       path: App/Info.plist
       properties:
@@ -45,12 +46,42 @@ targets:
         NSMicrophoneUsageDescription: ChatGPT hears you while a Skydive session runs.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+    preBuildScripts:
+      - name: Build the direct-control library
+        basedOnDependencyAnalysis: false
+        script: |
+          [ "$PLATFORM_NAME" = iphoneos ] || exit 0
+          "$PROJECT_DIR/scripts/build-direct.sh"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(SKYDIVE_BUNDLE_ID)
+        CODE_SIGN_ENTITLEMENTS: App/Skydive.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Direct/include/skydive_direct.h
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(PROJECT_DIR)/Direct/target/aarch64-apple-ios/release
+        "OTHER_LDFLAGS[sdk=iphoneos*]": -lskydive_direct
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1,2"
+  # The on-phone VPN that lets the app reach the phone's own control services.
+  SkydiveTunnel:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Tunnel
+    info:
+      path: Tunnel/Info.plist
+      properties:
+        CFBundleDisplayName: Skydive
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SKYDIVE_BUNDLE_ID).tunnel
+        CODE_SIGN_ENTITLEMENTS: Tunnel/Tunnel.entitlements
   SkydiveRunner:
     type: bundle.ui-testing
     platform: iOS

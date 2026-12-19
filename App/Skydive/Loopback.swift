@@ -1,0 +1,41 @@
+import Foundation
+import NetworkExtension
+
+/// The on-phone VPN that leads back to this phone, so the app can reach the phone's own developer services.
+enum Loopback {
+    static let address = "10.7.0.1"
+
+    struct Failure: LocalizedError {
+        let errorDescription: String?
+    }
+
+    /// Installs the VPN the first time (iOS asks the user once) and waits until it is up.
+    static func start() async throws {
+        let manager = try await NETunnelProviderManager.loadAllFromPreferences().first ?? NETunnelProviderManager()
+        let proto = NETunnelProviderProtocol()
+        proto.providerBundleIdentifier = (Bundle.main.bundleIdentifier ?? "com.mobilerun.skydive") + ".tunnel"
+        proto.serverAddress = "This iPhone"
+        manager.protocolConfiguration = proto
+        manager.localizedDescription = "Skydive"
+        manager.isEnabled = true
+        do {
+            try await manager.saveToPreferences()
+            try await manager.loadFromPreferences()
+            if manager.connection.status != .connected { try manager.connection.startVPNTunnel() }
+        } catch {
+            throw Failure(errorDescription: "Skydive's on-phone VPN couldn't start: \(error.localizedDescription)")
+        }
+        for _ in 0..<40 {
+            if manager.connection.status == .connected { return }
+            try await Task.sleep(nanoseconds: 250_000_000)
+        }
+        throw Failure(errorDescription: "Skydive's on-phone VPN didn't come up")
+    }
+
+    static func stop() {
+        Task {
+            let managers = (try? await NETunnelProviderManager.loadAllFromPreferences()) ?? []
+            managers.forEach { $0.connection.stopVPNTunnel() }
+        }
+    }
+}

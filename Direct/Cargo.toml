@@ -1,0 +1,28 @@
+[package]
+name = "skydive-direct"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "skydive-pair"
+path = "src/bin/skydive-pair.rs"
+
+[[bin]]
+name = "skydive-probe"
+path = "src/bin/skydive-probe.rs"
+
+[dependencies]
+idevice = { git = "https://github.com/jkcoxson/idevice", rev = "49e95846aede47a819177fcd51fcfbf92f1087a1", default-features = false, features = [
+  "ring", "rsd", "core_device", "core_device_proxy", "display_stream", "tunnel_tcp_stack", "tcp", "remote_pairing", "usbmuxd",
+] }
+tokio = { version = "1.43", features = ["rt-multi-thread", "time", "macros", "net", "sync"] }
+uuid = { version = "1", features = ["v4"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+panic = "abort"

@@ -1,20 +1,20 @@
 import Foundation
 
-/// The phone as the session sees it, driven through the runner. Sizes and points are in screen points.
+/// The phone as the session sees it, driven through the runner or the phone's own services. Sizes and points are in screen points.
 @MainActor
 final class RunnerHands: SkydiveDevice {
-    private let client: RunnerClient
+    private let client: ScreenControl
     private(set) var width: Int
     private(set) var height: Int
     var onBanner: (String) -> Void = { _ in }
-    /// The runner stopped answering.
+    /// Control stopped answering.
     var onLost: () -> Void = {}
 
     private var turn = 0
     /// A press can't stay down between runner calls: it is recorded and played back whole on release.
     private var held: (startNs: Int64, points: [[Double]])?
 
-    init(client: RunnerClient, width: Double, height: Double) {
+    init(client: ScreenControl, width: Double, height: Double) {
         self.client = client
         self.width = Int(width.rounded())
         self.height = Int(height.rounded())
@@ -124,7 +124,7 @@ final class RunnerHands: SkydiveDevice {
 
     private func seconds(since startNs: Int64) -> Double { Double(uptimeNs() - startNs) / 1e9 }
 
-    private func run(_ done: @escaping (Outcome) -> Void, _ work: @escaping @MainActor (RunnerClient) async throws -> Void) {
+    private func run(_ done: @escaping (Outcome) -> Void, _ work: @escaping @MainActor (ScreenControl) async throws -> Void) {
         let client = client
         Task { @MainActor in
             do {

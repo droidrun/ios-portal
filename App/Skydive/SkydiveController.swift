@@ -30,6 +30,8 @@ final class SkydiveController: ObservableObject {
     @Published private(set) var email: String?
     @Published private(set) var signInError: String?
     @Published private(set) var runner: RunnerState = .checking
+    /// The phone is set up to be controlled without the runner.
+    @Published private(set) var direct = false
     @Published private(set) var muted = false
     @Published private(set) var label: String?
     @Published var effort: String {
@@ -50,6 +52,7 @@ final class SkydiveController: ObservableObject {
     private var peer: SkydivePeer?
     private var session: SkydiveSession?
     private var hands: RunnerHands?
+    private var control: ScreenControl?
     private var voice: SkydiveVoice?
     private var speaking = false
     private var micMark: (ns: Int64, energy: Double, speaking: Bool)?
@@ -65,6 +68,9 @@ final class SkydiveController: ObservableObject {
         keepListening = UserDefaults.standard.bool(forKey: "keepListening")
         RunnerClient.adoptLaunchEnvironment()
         refreshAccount()
+        #if DEBUG && !targetEnvironment(simulator)
+        DirectSelfCheck.runIfAsked()
+        #endif
         Task { await checkRunner() }
     }
 
@@ -104,6 +110,11 @@ final class SkydiveController: ObservableObject {
     // MARK: - Runner
 
     func checkRunner() async {
+        direct = Control.direct
+        if direct {
+            runner = .ready
+            return
+        }
         guard let client = RunnerClient.configured() else {
             runner = .missing("Start the control runner from your Mac")
             return
@@ -175,10 +186,11 @@ final class SkydiveController: ObservableObject {
             guard await AVAudioApplication.requestRecordPermission() else {
                 return finish("Skydive needs the microphone to hear you", accessDenied: false)
             }
-            guard let client = RunnerClient.configured() else {
+            guard let client = Control.pick() else {
                 runner = .missing("Start the control runner from your Mac")
                 return finish("Start the control runner from your Mac first", accessDenied: false)
             }
+            control = client
             let info: RunnerClient.Info
             do {
                 info = try await client.info()
@@ -187,6 +199,7 @@ final class SkydiveController: ObservableObject {
                 runner = .missing(error.localizedDescription)
                 throw error
             }
+            try Task.checkCancellation()
             var token = try await account.accessToken()
             try Task.checkCancellation()
             let pictures = Pictures()
@@ -210,7 +223,7 @@ final class SkydiveController: ObservableObject {
             voice = SkydiveVoice { [weak self] on in self?.speakingChanged(on) }
             let hands = RunnerHands(client: client, width: info.width, height: info.height)
             hands.onBanner = { [weak self] in self?.label = $0 }
-            hands.onLost = { [weak self] in self?.finish("Lost the control runner", accessDenied: false) }
+            hands.onLost = { [weak self] in self?.finish(client.lostMessage, accessDenied: false) }
             self.hands = hands
             let session = SkydiveSession(voice: true, sessionId: answer.sessionId, pictures: pictures, device: hands, link: self)
             self.session = session
@@ -245,13 +258,15 @@ final class SkydiveController: ObservableObject {
         peer?.close()
         peer = nil
         hands = nil
+        control?.close()
+        control = nil
         nudge.poke()
         phase = message.map { .ended($0, accessDenied: accessDenied) } ?? .idle
         if case .ended(let text, _) = phase { logger.notice("Ended: \(text, privacy: .public)") }
     }
 
     /// Keeps pictures of the screen coming while the session is live.
-    private func capture(_ client: RunnerClient) {
+    private func capture(_ client: ScreenControl) {
         captureTask = Task {
             var size: (Int, Int)?
             var failures = 0
@@ -271,7 +286,7 @@ final class SkydiveController: ObservableObject {
                     break
                 } catch {
                     failures += 1
-                    if failures >= 3 { return finish("Lost the control runner", accessDenied: false) }
+                    if failures >= 3 { return finish(client.lostMessage, accessDenied: false) }
                 }
                 await nudge.wait(ms: Self.frameEveryMs - (uptimeNs() - started) / 1_000_000)
             }
@@ -287,7 +302,7 @@ extension SkydiveController: SkydiveLink {
     }
 
     func activated() {
-        guard let hands, let client = RunnerClient.configured() else { return }
+        guard let hands, let client = control else { return }
         logger.notice("Session live")
         phase = .live
         applyMic()

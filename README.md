@@ -14,6 +14,9 @@ iOS doesn't let an app see or touch other apps, so Skydive comes in two parts:
 
 The runner is a plain screen-and-input service, so another voice or vision model can drive the phone through it too.
 
+On iOS 27 and later an iPhone can also do without the runner: after a one-time setup from a Mac, the app
+controls the phone by itself. See [Without the runner](#without-the-runner-ios-27).
+
 ## Run it on a Simulator
 
 Needs Xcode 16 or newer, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) only if you change `project.yml`.
@@ -51,9 +54,47 @@ DEVELOPMENT_TEAM=<your team id> scripts/device.sh <device udid>
 If `com.mobilerun.skydive` is taken for your team, add `SKYDIVE_BUNDLE_ID=<your own id>`.
 The runner keeps working while the phone is unplugged, until it is stopped or the phone restarts.
 
+Device builds need the Network Extensions capability on your team (free personal teams don't have it) and
+[Rust](https://rustup.rs) with `rustup target add aarch64-apple-ios`, for the direct-control library below.
+
+## Without the runner (iOS 27)
+
+iOS 27 has developer services that send touches and keys and stream the screen. Xcode's Device Hub uses them
+from a Mac; Skydive uses them from the phone itself. They refuse connections from the phone's own addresses,
+so the app brings up a small VPN that never leaves the phone (`Tunnel/`): it sends anything addressed to
+`10.7.0.1` straight back. Through it the app pairs with the phone's RemotePairing service, opens a tunnel, and
+drives the touch, keyboard and screen services (`Direct/`, Rust, on [idevice](https://github.com/jkcoxson/idevice)).
+
+Set up once, with the phone connected and unlocked, and Skydive installed:
+
+```sh
+scripts/pair.sh <device udid>
+```
+
+The phone asks you to trust the Mac; the script then copies a pairing file into the app. The first session
+asks to add a VPN configuration. After that Skydive shows **Controls this iPhone directly** and needs no Mac.
+The runner is still used on the Simulator, on iOS below 27, and when no
+pairing file is there.
+
+The pairing file gives control of the phone to whoever holds it. It stays inside the app, out of backups, and
+`scripts/pair.sh` deletes its own copy. Delete the app to remove it.
+
+What to know:
+
+- The VPN is on only during a session, and shows the VPN icon. iOS runs one VPN at a time, so another VPN
+  app is switched off while Skydive runs.
+- Typing presses keys as a US hardware keyboard would: English letters, digits and symbols. Other text is
+  refused.
+- The screen comes as HEVC video and is decoded on the phone. iOS resets the decoder when Skydive leaves the
+  screen, so the stream restarts once at the start of a session (about a second).
+- Developer Mode must stay on.
+
+`Direct/target/release/skydive-probe`, built with `cargo build --release` in `Direct/`, checks a phone from a
+Mac over the network with a pairing file: it saves the screen stream and runs input steps.
+
 ## Limits
 
-- The runner has to be started from a Mac each time; there is no App Store build.
+- Without direct control the runner has to be started from a Mac each time. There is no App Store build.
 - While the runner runs, iOS shows "Automation Running" on screen. Apps can't hide it; it goes away when
   the runner stops (`Ctrl-C`, or hold both volume buttons on the phone).
 - No drawing on screen: iOS can't draw over other apps, so the session doesn't offer it to ChatGPT.
@@ -69,4 +110,8 @@ xcodegen generate   # after changing project.yml
 xcodebuild test -project Skydive.xcodeproj -scheme Skydive -destination "platform=iOS Simulator,name=iPhone 17 Pro"
 ```
 
-The unit tests cover the session logic, key parsing, picture stamps and signaling.
+The unit tests cover the session logic, key parsing, picture stamps, signaling, and the direct backend's key
+map and stream parsing. `cargo test` in `Direct/` covers how screen pictures are put together.
+
+A debug build launched with `SKYDIVE_DIRECT_CHECK=1` checks direct control on the phone: it goes home, opens
+search, types and clears, and saves what the screen showed to the app's `Documents/direct-check*`.

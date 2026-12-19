@@ -1,3 +1,6 @@
 build/
 *.xcuserstate
 xcuserdata/
+Direct/target/
+*.plist.local
+direct-pairing.plist

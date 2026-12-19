@@ -13,9 +13,12 @@
 		3294CCDE1955B6D4770455B0 /* SkydiveController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E2F4B6A198A865AB830D59 /* SkydiveController.swift */; };
 		32BAE01309E01CDB056B5886 /* SpokenRepliesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14E453F51AF8B38DDF1DAAB4 /* SpokenRepliesTests.swift */; };
 		39C558D516E5A8DA3349B6B5 /* SkydivePeer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 411C695737D9F4DE493FE1CF /* SkydivePeer.swift */; };
+		3B597361C16C6565E40E56AF /* DirectControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE95735B73FD56757DF18A4 /* DirectControl.swift */; };
+		4B422B2BD1298F17F3535E9B /* HidKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4377528176FD63C7066586FF /* HidKeys.swift */; };
 		5121975FBF87F461A7D7A33E /* Signaling.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0BF144599B199CDB54E1ED7 /* Signaling.swift */; };
 		5682C14FD9791BAC4ECDE7BE /* EventSynth.m in Sources */ = {isa = PBXBuildFile; fileRef = 71B717B19D668EC51DEB565E /* EventSynth.m */; };
 		5886080962681720F2EB7BF4 /* SkydiveSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E7FB1E3A837EC6DB1A22CED /* SkydiveSessionTests.swift */; };
+		5FE8EAE2EC174E79C3120A55 /* DirectSelfCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13A61DD9A007DE875395EEFC /* DirectSelfCheck.swift */; };
 		606231F2D017AF7DBB5E0783 /* SignalingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55124D7BF705E99D28CFD3BC /* SignalingTests.swift */; };
 		735561174ED0686B83254006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9F9FA28BF57F3F1A2E53C8B7 /* Assets.xcassets */; };
 		7C3213AF8D7EF3F4434F72E6 /* Runner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FB368FF72C425A606BD528C /* Runner.swift */; };
@@ -30,15 +33,23 @@
 		A16F3F53A1FC502225EFE628 /* SkydiveVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = E38F6639191510BDE456A5E1 /* SkydiveVoice.swift */; };
 		ACC37757C0B97152B33173A6 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 263240FD396F078F939A74E4 /* ContentView.swift */; };
 		AD86CB1F45D3EFA8318F528D /* SkydiveApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AD4202B64BBDAFD01C44400 /* SkydiveApp.swift */; };
+		ADAD5BB6907F5CD736184AA0 /* AnnexBTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4AC84E49AFAF731256653C6 /* AnnexBTests.swift */; };
 		B0FEA13EF2F43CB7F8024BE9 /* MediaPipeTasksAudio in Frameworks */ = {isa = PBXBuildFile; productRef = 48B1DDBF126512B00007DCB4 /* MediaPipeTasksAudio */; };
 		B9D64D49AF609187CEC262E9 /* CaptureStampTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6AF0F9D0E9D51A96FE4DE07 /* CaptureStampTests.swift */; };
+		BB4E31DBCAAFE8913FE78889 /* ScreenDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5F90467C15DF20709BD35CA /* ScreenDecoder.swift */; };
+		BBBF75D0DBF84776D46852F1 /* ScreenControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75BE9D166270DF757FBB8BC5 /* ScreenControl.swift */; };
+		C013970D6A4BCFF0EC95FB19 /* AnnexB.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE17526EF3F4BD672521B5CD /* AnnexB.swift */; };
+		CBCF12A536B777289D58772D /* HidKeysTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CAE2D8FFDFBAD50B7992336 /* HidKeysTests.swift */; };
 		CDADD8E9B4BB609442D4BD6B /* Json.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC6B03B7913D7DEAF4559891 /* Json.swift */; };
 		D22E5F06260DE4CA831EE756 /* PhononModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E67D9B09C7C44C35309CFF66 /* PhononModel.swift */; };
+		D234D40C5EA09318227F0B03 /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50D9DB13B69C2B304340DDC /* PacketTunnelProvider.swift */; };
 		D81951914CBAC0E9D06F8907 /* RunnerHands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C20B6FB99BF15BD91FBBBB /* RunnerHands.swift */; };
 		DA4AE05AE4C788DA6830461C /* RunnerClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F13FAD9024179776CDF4CEDD /* RunnerClient.swift */; };
 		DFCAD4BF11271086B8C8674D /* KeyChordTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7558C6F309F2C9E0C97E64B /* KeyChordTests.swift */; };
+		E48954DF9FA788EDFD49AA19 /* Loopback.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBEC989497032F452EC5F7A9 /* Loopback.swift */; };
 		E9B056B3D24CECD33B5A13F7 /* ReplyLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B1CA1E48C809B5A860557F5 /* ReplyLanguage.swift */; };
 		EA5FDA9E84F639553BBCD4B9 /* Clock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4026F00EE1CE8C31B6EAECF2 /* Clock.swift */; };
+		EE717F12910D1D50C0CECC2F /* SkydiveTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 68F8DE56B1DA377CD24A8A19 /* SkydiveTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F75CA6F51CE002156A3B0030 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F33B30AFF2E55F242BE148A /* Theme.swift */; };
 		F96420F6ECE858BC3296B756 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 3277746796370718EF25F941 /* WebRTC */; };
 /* End PBXBuildFile section */
@@ -51,6 +62,13 @@
 			remoteGlobalIDString = ADDA82FB24632CC2B53BD1EC;
 			remoteInfo = Skydive;
 		};
+		C27456408C4CFFC041893A6C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 451389E3806A2894AAC9DFFF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 36FCF1D242ACEF598A1FFF7D;
+			remoteInfo = SkydiveTunnel;
+		};
 		F428E569E371D8AA2F41C563 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 451389E3806A2894AAC9DFFF /* Project object */;
@@ -60,44 +78,72 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		F727F42D21E36C61319BDCD2 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				EE717F12910D1D50C0CECC2F /* SkydiveTunnel.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		13A61DD9A007DE875395EEFC /* DirectSelfCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectSelfCheck.swift; sourceTree = "<group>"; };
 		14E453F51AF8B38DDF1DAAB4 /* SpokenRepliesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpokenRepliesTests.swift; sourceTree = "<group>"; };
 		1E84BB786B8DD3E7139D3CCB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		207B505073D7A422808C0D02 /* CaptureStamp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureStamp.swift; sourceTree = "<group>"; };
 		21932466FDA6D80FC925D933 /* LoopbackHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopbackHTTP.swift; sourceTree = "<group>"; };
 		263240FD396F078F939A74E4 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		27F213110DE086AFCC39B265 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2B1CA1E48C809B5A860557F5 /* ReplyLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyLanguage.swift; sourceTree = "<group>"; };
 		2F0F2A52C9E88A1214DC1499 /* EventSynth.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = EventSynth.h; sourceTree = "<group>"; };
 		2FC957BD62A2523341D621A0 /* SkydiveSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveSession.swift; sourceTree = "<group>"; };
+		3F23049A067F2B321339BA5E /* Skydive.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Skydive.entitlements; sourceTree = "<group>"; };
 		4026F00EE1CE8C31B6EAECF2 /* Clock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Clock.swift; sourceTree = "<group>"; };
 		411C695737D9F4DE493FE1CF /* SkydivePeer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydivePeer.swift; sourceTree = "<group>"; };
+		4377528176FD63C7066586FF /* HidKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HidKeys.swift; sourceTree = "<group>"; };
 		4699A7AC706AB14C4D3D157A /* Pictures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pictures.swift; sourceTree = "<group>"; };
 		502928AF03ECB40682C95473 /* SkydiveTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SkydiveTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		55124D7BF705E99D28CFD3BC /* SignalingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignalingTests.swift; sourceTree = "<group>"; };
 		5AD4202B64BBDAFD01C44400 /* SkydiveApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveApp.swift; sourceTree = "<group>"; };
 		611C53DF752DCD4C90F1B41C /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		644C96E1E242C26055D9F49D /* SkydiveRunner.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SkydiveRunner.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		68F8DE56B1DA377CD24A8A19 /* SkydiveTunnel.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SkydiveTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		6CAE2D8FFDFBAD50B7992336 /* HidKeysTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HidKeysTests.swift; sourceTree = "<group>"; };
 		71B717B19D668EC51DEB565E /* EventSynth.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = EventSynth.m; sourceTree = "<group>"; };
+		75BE9D166270DF757FBB8BC5 /* ScreenControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenControl.swift; sourceTree = "<group>"; };
 		7FB368FF72C425A606BD528C /* Runner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Runner.swift; sourceTree = "<group>"; };
 		8F33B30AFF2E55F242BE148A /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		96C20B6FB99BF15BD91FBBBB /* RunnerHands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerHands.swift; sourceTree = "<group>"; };
+		9CE95735B73FD56757DF18A4 /* DirectControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectControl.swift; sourceTree = "<group>"; };
 		9E7FB1E3A837EC6DB1A22CED /* SkydiveSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveSessionTests.swift; sourceTree = "<group>"; };
 		9F9FA28BF57F3F1A2E53C8B7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B0BF144599B199CDB54E1ED7 /* Signaling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Signaling.swift; sourceTree = "<group>"; };
 		B704F39D73D79316DC2B918F /* ReplyLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyLanguageTests.swift; sourceTree = "<group>"; };
+		C5F90467C15DF20709BD35CA /* ScreenDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenDecoder.swift; sourceTree = "<group>"; };
 		C6AF0F9D0E9D51A96FE4DE07 /* CaptureStampTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureStampTests.swift; sourceTree = "<group>"; };
 		DE73BA85462B6CB0C7FCFF2D /* ChatGptAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGptAccount.swift; sourceTree = "<group>"; };
 		E33ADC0EA91F6BDF855BE05D /* SpokenReplies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpokenReplies.swift; sourceTree = "<group>"; };
 		E38F6639191510BDE456A5E1 /* SkydiveVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveVoice.swift; sourceTree = "<group>"; };
+		E4AC84E49AFAF731256653C6 /* AnnexBTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnexBTests.swift; sourceTree = "<group>"; };
 		E67D9B09C7C44C35309CFF66 /* PhononModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhononModel.swift; sourceTree = "<group>"; };
 		E6E2F4B6A198A865AB830D59 /* SkydiveController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveController.swift; sourceTree = "<group>"; };
 		E6E95ECB9DFDB88381AE3855 /* PicturesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicturesTests.swift; sourceTree = "<group>"; };
 		E7558C6F309F2C9E0C97E64B /* KeyChordTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyChordTests.swift; sourceTree = "<group>"; };
+		EC392D68631E0CA0BAD45442 /* Tunnel.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Tunnel.entitlements; sourceTree = "<group>"; };
 		EC6B03B7913D7DEAF4559891 /* Json.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Json.swift; sourceTree = "<group>"; };
 		F13FAD9024179776CDF4CEDD /* RunnerClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerClient.swift; sourceTree = "<group>"; };
 		F396368D45952241988F6498 /* Skydive.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Skydive.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F50D9DB13B69C2B304340DDC /* PacketTunnelProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketTunnelProvider.swift; sourceTree = "<group>"; };
 		FA15A5AC7F6640717D36F257 /* KeyChord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyChord.swift; sourceTree = "<group>"; };
+		FBEC989497032F452EC5F7A9 /* Loopback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Loopback.swift; sourceTree = "<group>"; };
 		FDBD7A75742B1764F03171FC /* Hands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hands.swift; sourceTree = "<group>"; };
+		FE17526EF3F4BD672521B5CD /* AnnexB.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnexB.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -119,6 +165,7 @@
 				F396368D45952241988F6498 /* Skydive.app */,
 				644C96E1E242C26055D9F49D /* SkydiveRunner.xctest */,
 				502928AF03ECB40682C95473 /* SkydiveTests.xctest */,
+				68F8DE56B1DA377CD24A8A19 /* SkydiveTunnel.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -126,16 +173,23 @@
 		8D73413C6101BCD2165F15F9 /* Skydive */ = {
 			isa = PBXGroup;
 			children = (
+				FE17526EF3F4BD672521B5CD /* AnnexB.swift */,
 				207B505073D7A422808C0D02 /* CaptureStamp.swift */,
 				DE73BA85462B6CB0C7FCFF2D /* ChatGptAccount.swift */,
 				4026F00EE1CE8C31B6EAECF2 /* Clock.swift */,
+				9CE95735B73FD56757DF18A4 /* DirectControl.swift */,
+				13A61DD9A007DE875395EEFC /* DirectSelfCheck.swift */,
+				4377528176FD63C7066586FF /* HidKeys.swift */,
 				EC6B03B7913D7DEAF4559891 /* Json.swift */,
 				FA15A5AC7F6640717D36F257 /* KeyChord.swift */,
+				FBEC989497032F452EC5F7A9 /* Loopback.swift */,
 				E67D9B09C7C44C35309CFF66 /* PhononModel.swift */,
 				4699A7AC706AB14C4D3D157A /* Pictures.swift */,
 				2B1CA1E48C809B5A860557F5 /* ReplyLanguage.swift */,
 				F13FAD9024179776CDF4CEDD /* RunnerClient.swift */,
 				96C20B6FB99BF15BD91FBBBB /* RunnerHands.swift */,
+				75BE9D166270DF757FBB8BC5 /* ScreenControl.swift */,
+				C5F90467C15DF20709BD35CA /* ScreenDecoder.swift */,
 				B0BF144599B199CDB54E1ED7 /* Signaling.swift */,
 				E6E2F4B6A198A865AB830D59 /* SkydiveController.swift */,
 				411C695737D9F4DE493FE1CF /* SkydivePeer.swift */,
@@ -144,6 +198,16 @@
 				E33ADC0EA91F6BDF855BE05D /* SpokenReplies.swift */,
 			);
 			path = Skydive;
+			sourceTree = "<group>";
+		};
+		8DD8DB9ACE0F12D29A8DCD6E /* Tunnel */ = {
+			isa = PBXGroup;
+			children = (
+				27F213110DE086AFCC39B265 /* Info.plist */,
+				F50D9DB13B69C2B304340DDC /* PacketTunnelProvider.swift */,
+				EC392D68631E0CA0BAD45442 /* Tunnel.entitlements */,
+			);
+			path = Tunnel;
 			sourceTree = "<group>";
 		};
 		A272211392ABAE3B9DDF627B /* Runner */ = {
@@ -173,6 +237,7 @@
 				A272211392ABAE3B9DDF627B /* Runner */,
 				A723CBF8A60E7F71C3D52D86 /* Shared */,
 				D1D9D3015358B61DE69C6FE5 /* Tests */,
+				8DD8DB9ACE0F12D29A8DCD6E /* Tunnel */,
 				5111EFC0D36CEF504F38045F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -180,7 +245,9 @@
 		D1D9D3015358B61DE69C6FE5 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				E4AC84E49AFAF731256653C6 /* AnnexBTests.swift */,
 				C6AF0F9D0E9D51A96FE4DE07 /* CaptureStampTests.swift */,
+				6CAE2D8FFDFBAD50B7992336 /* HidKeysTests.swift */,
 				E7558C6F309F2C9E0C97E64B /* KeyChordTests.swift */,
 				E6E95ECB9DFDB88381AE3855 /* PicturesTests.swift */,
 				B704F39D73D79316DC2B918F /* ReplyLanguageTests.swift */,
@@ -197,6 +264,7 @@
 				9F9FA28BF57F3F1A2E53C8B7 /* Assets.xcassets */,
 				263240FD396F078F939A74E4 /* ContentView.swift */,
 				1E84BB786B8DD3E7139D3CCB /* Info.plist */,
+				3F23049A067F2B321339BA5E /* Skydive.entitlements */,
 				5AD4202B64BBDAFD01C44400 /* SkydiveApp.swift */,
 				8F33B30AFF2E55F242BE148A /* Theme.swift */,
 				8D73413C6101BCD2165F15F9 /* Skydive */,
@@ -207,6 +275,23 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		36FCF1D242ACEF598A1FFF7D /* SkydiveTunnel */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7D6FD8A8272648FAF7B4E33C /* Build configuration list for PBXNativeTarget "SkydiveTunnel" */;
+			buildPhases = (
+				57FE1B3BFA74FEC9D2B47071 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SkydiveTunnel;
+			packageProductDependencies = (
+			);
+			productName = SkydiveTunnel;
+			productReference = 68F8DE56B1DA377CD24A8A19 /* SkydiveTunnel.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		5A88D11A78B89E0DC374BA82 /* SkydiveRunner */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 86014514C0CE6663BE6F3047 /* Build configuration list for PBXNativeTarget "SkydiveRunner" */;
@@ -229,13 +314,16 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 8D7DC8E66B675CAEFE479C48 /* Build configuration list for PBXNativeTarget "Skydive" */;
 			buildPhases = (
+				0BA4BE1042E8EA64F9990A76 /* Build the direct-control library */,
 				B14B9D0C6490C2461912F667 /* Sources */,
 				422BBECB4F44E47B3296E286 /* Resources */,
 				67254350C42CF423BE28F654 /* Frameworks */,
+				F727F42D21E36C61319BDCD2 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				EB06A2F0A3E8D23263CEFD1D /* PBXTargetDependency */,
 			);
 			name = Skydive;
 			packageProductDependencies = (
@@ -273,6 +361,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					36FCF1D242ACEF598A1FFF7D = {
+						ProvisioningStyle = Automatic;
+					};
 					5A88D11A78B89E0DC374BA82 = {
 						ProvisioningStyle = Automatic;
 						TestTargetID = ADDA82FB24632CC2B53BD1EC;
@@ -304,6 +395,7 @@
 			projectRoot = "";
 			targets = (
 				ADDA82FB24632CC2B53BD1EC /* Skydive */,
+				36FCF1D242ACEF598A1FFF7D /* SkydiveTunnel */,
 				5A88D11A78B89E0DC374BA82 /* SkydiveRunner */,
 				F47EE95441DFD8F9F38209D1 /* SkydiveTests */,
 			);
@@ -321,7 +413,37 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		0BA4BE1042E8EA64F9990A76 /* Build the direct-control library */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build the direct-control library";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "[ \"$PLATFORM_NAME\" = iphoneos ] || exit 0\n\"$PROJECT_DIR/scripts/build-direct.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
+		57FE1B3BFA74FEC9D2B47071 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D234D40C5EA09318227F0B03 /* PacketTunnelProvider.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		79646F2A7544DFDD6740C58E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -337,7 +459,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ADAD5BB6907F5CD736184AA0 /* AnnexBTests.swift in Sources */,
 				B9D64D49AF609187CEC262E9 /* CaptureStampTests.swift in Sources */,
+				CBCF12A536B777289D58772D /* HidKeysTests.swift in Sources */,
 				DFCAD4BF11271086B8C8674D /* KeyChordTests.swift in Sources */,
 				1A6B06EC0BF7A25B223D1356 /* PicturesTests.swift in Sources */,
 				1C99494D96B949852C2AA66E /* ReplyLanguageTests.swift in Sources */,
@@ -351,18 +475,25 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C013970D6A4BCFF0EC95FB19 /* AnnexB.swift in Sources */,
 				91DB124CD7BC4E4AD516E201 /* CaptureStamp.swift in Sources */,
 				8A0E61D7923EEFB79E348C6D /* ChatGptAccount.swift in Sources */,
 				EA5FDA9E84F639553BBCD4B9 /* Clock.swift in Sources */,
 				ACC37757C0B97152B33173A6 /* ContentView.swift in Sources */,
+				3B597361C16C6565E40E56AF /* DirectControl.swift in Sources */,
+				5FE8EAE2EC174E79C3120A55 /* DirectSelfCheck.swift in Sources */,
+				4B422B2BD1298F17F3535E9B /* HidKeys.swift in Sources */,
 				CDADD8E9B4BB609442D4BD6B /* Json.swift in Sources */,
 				9B43FF2C029F56714F10D49E /* KeyChord.swift in Sources */,
+				E48954DF9FA788EDFD49AA19 /* Loopback.swift in Sources */,
 				0413AD12537A650AD6DB16A7 /* LoopbackHTTP.swift in Sources */,
 				D22E5F06260DE4CA831EE756 /* PhononModel.swift in Sources */,
 				8FED192639F4180639E2B95F /* Pictures.swift in Sources */,
 				E9B056B3D24CECD33B5A13F7 /* ReplyLanguage.swift in Sources */,
 				DA4AE05AE4C788DA6830461C /* RunnerClient.swift in Sources */,
 				D81951914CBAC0E9D06F8907 /* RunnerHands.swift in Sources */,
+				BBBF75D0DBF84776D46852F1 /* ScreenControl.swift in Sources */,
+				BB4E31DBCAAFE8913FE78889 /* ScreenDecoder.swift in Sources */,
 				5121975FBF87F461A7D7A33E /* Signaling.swift in Sources */,
 				AD86CB1F45D3EFA8318F528D /* SkydiveApp.swift in Sources */,
 				3294CCDE1955B6D4770455B0 /* SkydiveController.swift in Sources */,
@@ -381,6 +512,11 @@
 			isa = PBXTargetDependency;
 			target = ADDA82FB24632CC2B53BD1EC /* Skydive */;
 			targetProxy = F428E569E371D8AA2F41C563 /* PBXContainerItemProxy */;
+		};
+		EB06A2F0A3E8D23263CEFD1D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 36FCF1D242ACEF598A1FFF7D /* SkydiveTunnel */;
+			targetProxy = C27456408C4CFFC041893A6C /* PBXContainerItemProxy */;
 		};
 		EF5FA5F78E07697F2297EAD3 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -407,6 +543,22 @@
 			};
 			name = Release;
 		};
+		6334084DFE7B6E7DEA3ECB53 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Tunnel/Tunnel.entitlements;
+				INFOPLIST_FILE = Tunnel/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SKYDIVE_BUNDLE_ID).tunnel";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		76DC172341FE18D7526EBA62 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -421,6 +573,22 @@
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Skydive.app/Skydive";
+			};
+			name = Debug;
+		};
+		78576BE83FE7693E5C6511AD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Tunnel/Tunnel.entitlements;
+				INFOPLIST_FILE = Tunnel/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SKYDIVE_BUNDLE_ID).tunnel";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -525,14 +693,19 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/Skydive.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/Direct/target/aarch64-apple-ios/release";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = "-lskydive_direct";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(SKYDIVE_BUNDLE_ID)";
 				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = Direct/include/skydive_direct.h;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -609,14 +782,19 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/Skydive.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "$(PROJECT_DIR)/Direct/target/aarch64-apple-ios/release";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = "-lskydive_direct";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(SKYDIVE_BUNDLE_ID)";
 				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = Direct/include/skydive_direct.h;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
@@ -629,6 +807,15 @@
 			buildConfigurations = (
 				76DC172341FE18D7526EBA62 /* Debug */,
 				23B582F00C93114203C0B6C5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7D6FD8A8272648FAF7B4E33C /* Build configuration list for PBXNativeTarget "SkydiveTunnel" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				78576BE83FE7693E5C6511AD /* Debug */,
+				6334084DFE7B6E7DEA3ECB53 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
