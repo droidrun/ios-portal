@@ -160,10 +160,13 @@ private final class Rig: SkydiveDevice, SkydiveLink {
         batch += 1
     }
 
-    func results() -> [String] {
+    /// One list of statuses per message sent.
+    func resultMessages() -> [[String]] {
         sent.filter { $0.str("type") == "computer.command.results" }
-            .compactMap { (($0["results"] as? [JSON])?.first)?.str("status") }
+            .map { (($0["results"] as? [JSON]) ?? []).map { $0.str("status") } }
     }
+
+    func results() -> [String] { resultMessages().flatMap { $0 } }
 
     func accept(_ text: JSON) {
         receive(Json.string(["type": "input.accepted", "delivery": "inference_transport",
@@ -407,6 +410,46 @@ final class SkydiveSessionTests: XCTestCase {
         rig.advance(300)
         XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 1)
         XCTAssertEqual(rig.results(), ["succeeded", "skipped"])
+    }
+
+    func testResultsThatComeUpTogetherGoOutAsOneMessage() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.deferKeys = true
+        rig.ready((10, #"{"type":"computer.press","key":"a"}"#))
+        // Planned while the key is still going down, so their results come up the moment it is done.
+        let move = #"{"type":"computer.move","x":{"absolute":100},"y":{"absolute":100}}"#
+        rig.ready((10, move), (10, move))
+        rig.ready((10, move))
+        XCTAssertEqual(rig.resultMessages(), [])
+        rig.pendingKey!()
+        rig.advance(200)
+        XCTAssertEqual(rig.resultMessages().map(\.count), [4])
+    }
+
+    func testAResultOnItsOwnIsSentAtOnce() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, #"{"type":"computer.press","key":"a"}"#))
+        rig.advance(200)
+        rig.picture(11)
+        rig.ready((11, #"{"type":"computer.press","key":"b"}"#))
+        rig.advance(200)
+        XCTAssertEqual(rig.resultMessages(), [["succeeded"], ["succeeded"]])
+    }
+
+    func testResultsStillWaitingGoOutBeforeTheSessionCloses() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, #"{"type":"computer.press","key":"a"}"#), (10, #"{"type":"computer.hangup"}"#))
+        rig.advance(200)
+        let types = rig.sent.map { $0.str("type") }
+        XCTAssertEqual(types.last, "session.close")
+        XCTAssertEqual(rig.resultMessages(), [["succeeded", "succeeded"]])
+        XCTAssertLessThan(types.firstIndex(of: "computer.command.results")!, types.firstIndex(of: "session.close")!)
     }
 
     func testAKeyInterruptedMidwayEndsTheChain() {

@@ -74,6 +74,7 @@ final class SkydiveSession {
     /// Silence from ChatGPT that separates one answer from the next.
     static let answerGapMs: Int64 = 2_000
     static let holdLimitMs: Int64 = 10_000
+    static let resultsPerMessage = 64
     static let tapMs: Int64 = 45
     static let longPressMs: Int64 = 600
     static let doubleTapGapNs: Int64 = 60_000_000
@@ -156,6 +157,8 @@ final class SkydiveSession {
     private var pointerX = Float.nan
     private var pointerY = Float.nan
     private var held: Held?
+    private var outbox: [JSON] = []
+    private var batching = 0
     private var modifiers: [String] = []
     private var modifierBudget: (() -> Void)?
     private var chainStamp: Int64?
@@ -263,6 +266,7 @@ final class SkydiveSession {
     private func finish(_ message: String?, accessDenied: Bool, sendClose: Bool) {
         if closed { return }
         interrupt("session end")
+        flush()
         closed = true
         handshake?()
         handshake = nil
@@ -424,35 +428,39 @@ final class SkydiveSession {
     }
 
     private func pump() {
-        while !running && !closed {
-            guard !queue.isEmpty else { return }
-            let r = queue.removeFirst()
-            let type = r.command.str("type")
-            if Self.terminalTypes.contains(type) && r.epoch >= 0 {
-                terminal(r.id, type)
-                continue
-            }
-            if r.epoch < epoch || pending != nil || safetyCheck != nil {
-                pictures.endBurst()
-                result(r.id, .skipped)
-                continue
-            }
-            running = true
-            let runEpoch = epoch
-            execute(r) { [self] status in
-                running = false
-                if closed { return }
-                result(r.id, status)
-                log(r, status)
-                if status != .succeeded {
-                    lastTap = nil
-                    if !Self.draws(r.command) { pictures.endBurst() }
+        batch {
+            while !running && !closed {
+                guard !queue.isEmpty else { return }
+                let r = queue.removeFirst()
+                let type = r.command.str("type")
+                if Self.terminalTypes.contains(type) && r.epoch >= 0 {
+                    terminal(r.id, type)
+                    continue
                 }
-                // Nothing later depends on a drawing, so a refused one doesn't stop what follows it.
-                if status == .failed && epoch == runEpoch && !Self.draws(r.command) {
-                    interrupt("failed \(type)")
+                if r.epoch < epoch || pending != nil || safetyCheck != nil {
+                    pictures.endBurst()
+                    result(r.id, .skipped)
+                    continue
                 }
-                pump()
+                running = true
+                let runEpoch = epoch
+                execute(r) { [self] status in
+                    running = false
+                    if closed { return }
+                    batch {
+                        result(r.id, status)
+                        log(r, status)
+                        if status != .succeeded {
+                            lastTap = nil
+                            if !Self.draws(r.command) { pictures.endBurst() }
+                        }
+                        // Nothing later depends on a drawing, so a refused one doesn't stop what follows it.
+                        if status == .failed && epoch == runEpoch && !Self.draws(r.command) {
+                            interrupt("failed \(type)")
+                        }
+                        pump()
+                    }
+                }
             }
         }
     }
@@ -477,12 +485,32 @@ final class SkydiveSession {
     private func result(_ id: String, _ status: Status) {
         var r: JSON = ["command_id": id, "status": status.wire]
         if let code = status.code { r["code"] = code }
-        _ = link.send([
-            "type": "computer.command.results",
-            "results": [r],
-            "held_modifiers": [Any](),
-            "event_id": newId(),
-        ])
+        outbox.append(r)
+        if batching == 0 { flush() }
+    }
+
+    /// Results that come up together go out as one message: ChatGPT ends a session that sends too many at once.
+    private func batch(_ block: () -> Void) {
+        batching += 1
+        block()
+        batching -= 1
+        if batching == 0 { flush() }
+    }
+
+    private func flush() {
+        var rest = outbox[...]
+        outbox = []
+        while !rest.isEmpty {
+            let part = Array(rest.prefix(Self.resultsPerMessage))
+            if part.count > 1 { link.log("\(part.count) results in one message") }
+            _ = link.send([
+                "type": "computer.command.results",
+                "results": part,
+                "held_modifiers": [Any](),
+                "event_id": newId(),
+            ])
+            rest = rest.dropFirst(Self.resultsPerMessage)
+        }
     }
 
     private func interrupt(_ reason: String) {
