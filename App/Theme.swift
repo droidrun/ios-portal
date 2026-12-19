@@ -31,20 +31,22 @@ struct MobilerunMark: Shape {
         let s = min(rect.width, rect.height) / 292.76
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * s, y: rect.minY + y * s) }
         var path = Path()
-        path.move(to: p(233.97, 274.2))
-        path.addLines([p(292.76, 274.2), p(292.76, 212.45), p(233.97, 212.45)])
+        // Path.addLines starts a new piece at its first point, so each piece is drawn line by line.
+        func piece(_ start: CGPoint, _ rest: [CGPoint]) {
+            path.move(to: start)
+            for point in rest { path.addLine(to: point) }
+        }
+        piece(p(233.97, 274.2), [p(292.76, 274.2), p(292.76, 212.45), p(233.97, 212.45)])
         path.closeSubpath()
 
-        path.move(to: p(116.99, 151.09))
-        path.addLines([p(116.99, 274.2), p(172.65, 212.45), p(172.65, 151.09), p(233.97, 151.09), p(233.97, 212.45), p(290.28, 154.62)])
+        piece(p(116.99, 151.09), [p(116.99, 274.2), p(172.65, 212.45), p(172.65, 151.09), p(233.97, 151.09), p(233.97, 212.45), p(290.28, 154.62)])
         path.addCurve(to: p(292.76, 148.54), control1: p(291.87, 152.99), control2: p(292.76, 150.81))
         path.addLine(to: p(292.76, 29.86))
         path.addCurve(to: p(285.37, 27.11), control1: p(292.76, 25.97), control2: p(287.91, 24.16))
-        path.addLines([p(285.37, 27.11), p(233.97, 86.62), p(172.65, 86.62), p(116.99, 151.09)])
+        for point in [p(233.97, 86.62), p(172.65, 86.62)] { path.addLine(to: point) }
         path.closeSubpath()
 
-        path.move(to: p(0, 151.09))
-        path.addLines([p(0, 274.2), p(55.66, 212.45), p(55.66, 151.09), p(116.98, 151.09), p(116.98, 86.62), p(55.66, 86.62)])
+        piece(p(0, 151.09), [p(0, 274.2), p(55.66, 212.45), p(55.66, 151.09), p(116.98, 151.09), p(116.98, 86.62), p(55.66, 86.62)])
         path.closeSubpath()
         return path
     }

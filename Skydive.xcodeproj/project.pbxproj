@@ -15,6 +15,7 @@
 		39C558D516E5A8DA3349B6B5 /* SkydivePeer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 411C695737D9F4DE493FE1CF /* SkydivePeer.swift */; };
 		3B3F7A504F5C3200C9954C76 /* ScreenPictureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F168554D266A5E83514A1196 /* ScreenPictureTests.swift */; };
 		3B597361C16C6565E40E56AF /* DirectControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE95735B73FD56757DF18A4 /* DirectControl.swift */; };
+		3B64A18729E74375F1F01937 /* MobilerunMarkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDFEDE8D5A09AA267BC76CF4 /* MobilerunMarkTests.swift */; };
 		4B422B2BD1298F17F3535E9B /* HidKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4377528176FD63C7066586FF /* HidKeys.swift */; };
 		5121975FBF87F461A7D7A33E /* Signaling.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0BF144599B199CDB54E1ED7 /* Signaling.swift */; };
 		533FAED420289E3C7A74F0D4 /* RunnerHandsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC8CF2097B46C979389AA818 /* RunnerHandsTests.swift */; };
@@ -131,6 +132,7 @@
 		B704F39D73D79316DC2B918F /* ReplyLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyLanguageTests.swift; sourceTree = "<group>"; };
 		BE3F9B1C038D8403D9C55B05 /* ScreenPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenPicture.swift; sourceTree = "<group>"; };
 		C6AF0F9D0E9D51A96FE4DE07 /* CaptureStampTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureStampTests.swift; sourceTree = "<group>"; };
+		DDFEDE8D5A09AA267BC76CF4 /* MobilerunMarkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobilerunMarkTests.swift; sourceTree = "<group>"; };
 		DE73BA85462B6CB0C7FCFF2D /* ChatGptAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGptAccount.swift; sourceTree = "<group>"; };
 		E33ADC0EA91F6BDF855BE05D /* SpokenReplies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpokenReplies.swift; sourceTree = "<group>"; };
 		E38F6639191510BDE456A5E1 /* SkydiveVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveVoice.swift; sourceTree = "<group>"; };
@@ -252,6 +254,7 @@
 				C6AF0F9D0E9D51A96FE4DE07 /* CaptureStampTests.swift */,
 				6CAE2D8FFDFBAD50B7992336 /* HidKeysTests.swift */,
 				E7558C6F309F2C9E0C97E64B /* KeyChordTests.swift */,
+				DDFEDE8D5A09AA267BC76CF4 /* MobilerunMarkTests.swift */,
 				E6E95ECB9DFDB88381AE3855 /* PicturesTests.swift */,
 				B704F39D73D79316DC2B918F /* ReplyLanguageTests.swift */,
 				FC8CF2097B46C979389AA818 /* RunnerHandsTests.swift */,
@@ -468,6 +471,7 @@
 				B9D64D49AF609187CEC262E9 /* CaptureStampTests.swift in Sources */,
 				CBCF12A536B777289D58772D /* HidKeysTests.swift in Sources */,
 				DFCAD4BF11271086B8C8674D /* KeyChordTests.swift in Sources */,
+				3B64A18729E74375F1F01937 /* MobilerunMarkTests.swift in Sources */,
 				1A6B06EC0BF7A25B223D1356 /* PicturesTests.swift in Sources */,
 				1C99494D96B949852C2AA66E /* ReplyLanguageTests.swift in Sources */,
 				533FAED420289E3C7A74F0D4 /* RunnerHandsTests.swift in Sources */,
