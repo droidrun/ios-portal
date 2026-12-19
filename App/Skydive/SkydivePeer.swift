@@ -172,19 +172,6 @@ final class SkydivePeer: NSObject {
         return buffer
     }
 
-    /// The microphone's total audio energy so far, as WebRTC measures what it captures.
-    func micEnergy() async -> Double? {
-        guard let pc else { return nil }
-        return await withCheckedContinuation { c in
-            pc.statistics { report in
-                let source = report.statistics.values.first {
-                    $0.type == "media-source" && ($0.values["kind"] as? String) == "audio"
-                }
-                c.resume(returning: (source?.values["totalAudioEnergy"] as? NSNumber)?.doubleValue)
-            }
-        }
-    }
-
     func close() {
         if closedFlag.value { return }
         closedFlag.value = true

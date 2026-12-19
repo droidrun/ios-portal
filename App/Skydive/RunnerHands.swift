@@ -30,8 +30,6 @@ final class RunnerHands: SkydiveDevice {
 
     func canControl() -> Bool { true }
 
-    func pointer(_ x: Float, _ y: Float, press: Bool) {}
-
     func banner(_ text: String) { onBanner(text) }
 
     func interrupted() {

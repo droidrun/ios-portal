@@ -25,7 +25,6 @@ final class ChatGptAccount: NSObject, ASWebAuthenticationPresentationContextProv
         let refresh: String
         let idToken: String
         let expiresAt: Date
-        let accountId: String?
         let email: String?
     }
 
@@ -252,7 +251,6 @@ final class ChatGptAccount: NSObject, ASWebAuthenticationPresentationContextProv
               let access = body["access_token"] as? String else { throw SignInError(message: "ChatGPT sign-in failed") }
         let idToken = (body["id_token"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? previous?.idToken ?? ""
         let claims = Self.jwtClaims(idToken)
-        let auth = claims?.obj("https://api.openai.com/auth")
         guard let refresh = (body["refresh_token"] as? String).flatMap({ $0.isEmpty ? nil : $0 }) ?? previous?.refresh else {
             throw SignInError(message: "No refresh token")
         }
@@ -262,7 +260,6 @@ final class ChatGptAccount: NSObject, ASWebAuthenticationPresentationContextProv
             refresh: refresh,
             idToken: idToken,
             expiresAt: Date().addingTimeInterval(expiresIn),
-            accountId: auth?.str("chatgpt_account_id").nilIfEmpty ?? previous?.accountId,
             email: claims?.str("email").nilIfEmpty ?? previous?.email
         )
     }

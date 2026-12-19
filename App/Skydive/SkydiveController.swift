@@ -84,7 +84,6 @@ final class SkydiveController: ObservableObject {
     private var atHome = false
     /// The picture last sent on, and when it went.
     private var sent: (width: Int, height: Int, captureNs: Int64, atNs: Int64)?
-    private var timed = Int64.min
     private var peer: SkydivePeer?
     private var pictures: Pictures?
     private var session: SkydiveSession?
@@ -92,7 +91,6 @@ final class SkydiveController: ObservableObject {
     private var control: ScreenControl?
     private var voice: SkydiveVoice?
     private var speaking = false
-    private var micMark: (ns: Int64, energy: Double, speaking: Bool)?
     private var nudge = Nudge()
     private var timers: [() -> Void] = []
     private var wobble: (() -> Void)?
@@ -239,24 +237,6 @@ final class SkydiveController: ObservableObject {
     private func speakingChanged(_ on: Bool) {
         speaking = on
         applyMic()
-        measureMic()
-    }
-
-    /// Logs how loud the microphone was during the reply that just ended, or between replies, so it shows
-    /// whether echo cancellation keeps ChatGPT from hearing its own voice.
-    private func measureMic() {
-        guard let peer else { return }
-        let now = uptimeNs()
-        let wasSpeaking = !speaking
-        Task {
-            guard let energy = await peer.micEnergy() else { return }
-            defer { micMark = (now, energy, !wasSpeaking) }
-            guard let mark = micMark, mark.speaking == wasSpeaking, now > mark.ns else { return }
-            let seconds = Double(now - mark.ns) / 1e9
-            let rms = (max(0, energy - mark.energy) / seconds).squareRoot()
-            let db = 20 * log10(max(rms, 1e-5))
-            logger.notice("Mic level \(wasSpeaking ? "during a reply" : "between replies", privacy: .public): \(Int(db.rounded()), privacy: .public) dBFS over \(String(format: "%.1f", seconds), privacy: .public) s (\(self.keepListening ? "keep listening" : "paused", privacy: .public), \(self.muted ? "muted" : "unmuted", privacy: .public))")
-        }
     }
 
     private func connect() async {
@@ -330,7 +310,6 @@ final class SkydiveController: ObservableObject {
         needsSharing = false
         atHome = false
         sent = nil
-        timed = .min
         timers.forEach { $0() }
         timers.removeAll()
         wobble?()
@@ -341,7 +320,6 @@ final class SkydiveController: ObservableObject {
         voice = nil
         island.end()
         speaking = false
-        micMark = nil
         peer?.close()
         peer = nil
         pictures = nil
@@ -412,11 +390,6 @@ final class SkydiveController: ObservableObject {
         guard let peer, let pictures else { return }
         sent = (frame.width, frame.height, frame.captureNs, uptimeNs())
         peer.push(frame)
-        let input = pictures.freshAfter
-        if input != timed, input > 0, frame.captureNs >= input {
-            timed = input
-            logger.debug("Picture \((uptimeNs() - input) / 1_000_000) ms after the last input settled")
-        }
     }
 }
 

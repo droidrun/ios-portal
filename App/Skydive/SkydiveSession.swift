@@ -12,7 +12,6 @@ protocol SkydiveDevice: AnyObject {
     var width: Int { get }
     var height: Int { get }
     func canControl() -> Bool
-    func pointer(_ x: Float, _ y: Float, press: Bool)
     func tap(_ x: Float, _ y: Float, holdMs: Int64, done: @escaping (Outcome) -> Void)
     func touchDown(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void)
     func touchMove(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void)
@@ -249,8 +248,6 @@ final class SkydiveSession {
         if active { interrupt("new instruction") }
         return true
     }
-
-    var awaitingReceipt: Bool { pending != nil }
 
     /// The screen changed shape (rotation): earlier pictures show something else.
     func windowChanged() {
@@ -622,7 +619,6 @@ final class SkydiveSession {
         let dy = toDeviceY(max(y, 0), p)
         pointerX = dx
         pointerY = dy
-        device.pointer(dx, dy, press: false)
         guard let h else { return done(.succeeded) }
         if abs(h.x - dx) < 0.5 && abs(h.y - dy) < 0.5 { return done(.succeeded) }
         h.x = dx
@@ -664,7 +660,6 @@ final class SkydiveSession {
             (queue.first.map { $0.command.str("type") == "computer.click" && $0.stamp == r.stamp } ?? false)
         let runEpoch = epoch
         let go = { [self] in
-            device.pointer(x, y, press: true)
             device.tap(x, y, holdMs: hold) { [self] outcome in
                 // An interrupt meanwhile has already reset tap and chain state: don't bring it back.
                 if outcome == .done && epoch == runEpoch {
@@ -697,7 +692,6 @@ final class SkydiveSession {
         if !tappable(picture) || !device.canControl() { return done(.skipped) }
         let x = pointerX
         let y = pointerY
-        device.pointer(x, y, press: true)
         let runEpoch = epoch
         device.tap(x, y, holdMs: Self.tapMs) { [self] first in
             if first != .done { return done(status(first)) }
@@ -723,7 +717,6 @@ final class SkydiveSession {
         guard fresh(picture), let picture, device.canControl() else { return done(.skipped) }
         let x = pointerX
         let y = pointerY
-        device.pointer(x, y, press: true)
         let runEpoch = epoch
         device.touchDown(x, y) { [self] outcome in
             // Interrupted while pressing: let go rather than leave a stale drag held.

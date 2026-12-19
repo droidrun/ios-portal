@@ -50,7 +50,6 @@ private final class Rig: SkydiveDevice, SkydiveLink {
     let width = 1080
     let height = 2316
     func canControl() -> Bool { controllable }
-    func pointer(_ x: Float, _ y: Float, press: Bool) {}
 
     func tap(_ x: Float, _ y: Float, holdMs: Int64, done: @escaping (Outcome) -> Void) {
         actions.append("tap \(Int(x)),\(Int(y)) \(holdMs)")

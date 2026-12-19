@@ -44,8 +44,6 @@ final class Pictures {
         return body()
     }
 
-    var generation: Int { locked { generationValue } }
-    var lastCaptureNs: Int64 { locked { lastCaptureNsValue } }
     var freshAfter: Int64 { locked { freshAfterNs } }
 
     func add(_ stamp: Int64, _ width: Int, _ height: Int, _ captureNs: Int64) {
@@ -63,10 +61,6 @@ final class Pictures {
 
     func find(_ stamp: Int64) -> Picture? {
         locked { list.last(where: { $0.stamp == stamp }).flatMap { $0.generation == generationValue ? $0 : nil } }
-    }
-
-    func newest() -> Picture? {
-        locked { list.last.flatMap { $0.generation == generationValue ? $0 : nil } }
     }
 
     /// Whether a picture taken at `captureNs` shows the screen as the last input left it.
