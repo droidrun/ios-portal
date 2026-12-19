@@ -201,18 +201,64 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertEqual(rig.frames, 1)
     }
 
-    func testPicturesFromBeforeAnInputAreSkipped() {
+    func testTapsPlannedOnOnePictureRunOneAfterAnother() {
         let rig = Rig()
         rig.start()
         rig.picture(10)
         rig.ready((10, move(100, 200)), (10, click))
         rig.advance(500)
+        rig.picture(11)
+        // More taps planned on the first picture, then one on a picture taken during the run.
+        rig.ready((10, move(300, 300)), (10, click), (10, move(50, 50)), (10, click))
+        rig.advance(500)
+        rig.ready((11, move(20, 20)), (11, click))
+        rig.advance(500)
+        XCTAssertEqual(rig.actions, ["tap 201,401 45", "tap 601,601 45", "tap 101,101 45", "tap 41,41 45"])
+        XCTAssertEqual(rig.results(), Array(repeating: "succeeded", count: 8))
+    }
+
+    func testATapPlannedOnAnOlderPictureThanTheLastTapIsSkipped() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.picture(11)
+        rig.ready((11, move(100, 200)), (11, click))
+        rig.advance(500)
         rig.ready((10, move(300, 300)), (10, click))
         XCTAssertEqual(rig.actions.count, 1)
         XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "skipped", "skipped"])
-        rig.picture(11)
-        rig.ready((11, move(300, 300)), (11, click))
+        rig.picture(12)
+        rig.ready((12, move(300, 300)), (12, click))
         XCTAssertEqual(rig.actions.count, 2)
+    }
+
+    func testOnlyTapsFollowATapOnTheSamePicture() {
+        let scroll = #"{"type":"computer.scroll","dx":0,"dy":-300}"#
+        let longPress = #"{"type":"computer.click","button":"right"}"#
+        for other in [scroll, #"{"type":"computer.text","text":"hi"}"#, longPress, #"{"type":"computer.drag"}"#] {
+            let rig = Rig()
+            rig.start()
+            rig.picture(10)
+            rig.ready((10, move(100, 200)), (10, click))
+            rig.advance(500)
+            rig.ready((10, other))
+            rig.advance(500)
+            XCTAssertEqual(rig.actions, ["tap 201,401 45"], other)
+            XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "skipped"], other)
+        }
+    }
+
+    func testACommandLeftOutEndsTheRunOfTaps() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(100, 200)), (10, click))
+        rig.advance(500)
+        // The tap after the typing was planned as if the typing had happened.
+        rig.ready((10, #"{"type":"computer.text","text":"hi"}"#), (10, move(300, 300)), (10, click))
+        rig.advance(500)
+        XCTAssertEqual(rig.actions.count, 1)
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "skipped", "skipped", "skipped"])
     }
 
     func testASkippedMoveNeverTurnsTheNextClickIntoADoubleTap() {
@@ -221,10 +267,10 @@ final class SkydiveSessionTests: XCTestCase {
         rig.picture(10)
         rig.ready((10, move(100, 200)), (10, click))
         rig.advance(200)
-        rig.ready((10, move(300, 300)), (10, click))
+        rig.ready((10, #"{"type":"computer.text","text":"hi"}"#), (10, move(300, 300)), (10, click))
         rig.advance(200)
         XCTAssertEqual(rig.actions.count, 1)
-        XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "skipped", "skipped"])
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "skipped", "skipped", "skipped"])
     }
 
     func testTwoQuickClicksOnOnePictureMakeADoubleTap() {
@@ -235,8 +281,11 @@ final class SkydiveSessionTests: XCTestCase {
         rig.advance(300)
         XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 2)
         XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "succeeded"])
+        // A third click is a tap of its own.
         rig.ready((10, click))
-        XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "succeeded", "skipped"])
+        rig.advance(300)
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 3)
+        XCTAssertEqual(rig.results(), Array(repeating: "succeeded", count: 4))
     }
 
     func testDragHoldsMovesAndReleases() {

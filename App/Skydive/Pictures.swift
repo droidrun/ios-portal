@@ -2,7 +2,8 @@ import Foundation
 
 /// The pictures sent to the server, so a command can be checked against the picture it was chosen from.
 /// A picture is fresh when it was captured after the last input settled: anything older shows a screen
-/// that may no longer exist. Thread-safe: the encoder registers, the session reads.
+/// that may no longer exist. Taps are the exception: ChatGPT plans several on one picture, as on a keypad,
+/// and they run one after another. Thread-safe: the encoder registers, the session reads.
 final class Pictures {
     final class Picture {
         let stamp: Int64
@@ -26,6 +27,7 @@ final class Pictures {
     private let lock = NSLock()
     private var list: [Picture] = []
     private var freshAfterNs = Int64.min
+    private var burstFromNs = Int64.max
     private var lastStamp = Int64.min
     private var generationValue = 0
     private var lastCaptureNsValue = Int64.min
@@ -74,9 +76,24 @@ final class Pictures {
         locked { p.generation == generationValue && p.captureNs >= freshAfterNs }
     }
 
-    /// A real input finished at `atNs`: every picture captured before it settled is out of date.
-    func inputDone(_ atNs: Int64) {
-        locked { freshAfterNs = max(freshAfterNs, atNs + settleNs) }
+    /// Whether a tap planned on `p` follows the last tap: `p` is the picture that tap was planned on, or a
+    /// later one.
+    func inBurst(_ p: Picture) -> Bool {
+        locked { p.generation == generationValue && p.captureNs >= burstFromNs }
+    }
+
+    /// A real input finished at `atNs`: every picture captured before it settled is out of date. After a
+    /// tap, `tapOn`, the picture it was planned on, stays good for the taps that follow it.
+    func inputDone(_ atNs: Int64, tapOn: Picture? = nil) {
+        locked {
+            freshAfterNs = max(freshAfterNs, atNs + settleNs)
+            burstFromNs = tapOn?.captureNs ?? Int64.max
+        }
+    }
+
+    /// A command didn't run, so the taps planned after it no longer follow one another.
+    func endBurst() {
+        locked { burstFromNs = Int64.max }
     }
 
     /// True once a picture captured after the last input has arrived.
@@ -86,6 +103,7 @@ final class Pictures {
     func newGeneration() {
         locked {
             generationValue += 1
+            burstFromNs = Int64.max
             list.removeAll()
         }
     }

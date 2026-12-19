@@ -433,6 +433,7 @@ final class SkydiveSession {
                 continue
             }
             if r.epoch < epoch || pending != nil || safetyCheck != nil {
+                pictures.endBurst()
                 result(r.id, .skipped)
                 continue
             }
@@ -443,7 +444,10 @@ final class SkydiveSession {
                 if closed { return }
                 result(r.id, status)
                 log(r, status)
-                if status != .succeeded { lastTap = nil }
+                if status != .succeeded {
+                    lastTap = nil
+                    if !Self.draws(r.command) { pictures.endBurst() }
+                }
                 // Nothing later depends on a drawing, so a refused one doesn't stop what follows it.
                 if status == .failed && epoch == runEpoch && !Self.draws(r.command) {
                     interrupt("failed \(type)")
@@ -483,6 +487,7 @@ final class SkydiveSession {
 
     private func interrupt(_ reason: String) {
         epoch += 1
+        pictures.endBurst()
         device.interrupted()
         link.log("Interrupt: \(reason)")
         modifiers.removeAll()
@@ -543,11 +548,19 @@ final class SkydiveSession {
         return pictures.isFresh(p)
     }
 
+    /// Taps planned on one picture run one after another, as long as none of them is left out.
+    private func tappable(_ p: Pictures.Picture?) -> Bool {
+        guard let p else { return false }
+        return pictures.isFresh(p) || pictures.inBurst(p)
+    }
+
     /// After a real input, earlier pictures are out of date. Ask for a new one and hold the result back
     /// briefly, so the next picture the server sees after the result already shows the outcome.
-    private func settled(_ outcome: Outcome, quick: Bool = false, then: @escaping (Status) -> Void) {
+    private func settled(
+        _ outcome: Outcome, quick: Bool = false, tapOn: Pictures.Picture? = nil, then: @escaping (Status) -> Void
+    ) {
         if outcome != .done && outcome != .pasted { return then(status(outcome)) }
-        pictures.inputDone(link.nowNs())
+        pictures.inputDone(link.nowNs(), tapOn: tapOn)
         if quick { return then(.succeeded) }
         _ = link.after(Self.frameAfterInputMs) { [self] in if !closed { link.wantFrame() } }
         _ = link.after(Self.resultAfterInputMs) { [self] in if !closed { then(.succeeded) } }
@@ -572,7 +585,7 @@ final class SkydiveSession {
         movedSinceTap = true
         let h = held
         guard let p = picture ?? h?.anchor else { return done(.skipped) }
-        if h == nil && !fresh(p) { return done(.skipped) }
+        if h == nil && !tappable(p) { return done(.skipped) }
         let curX = hasPointer ? toPictureX(pointerX, p) : nil
         let curY = hasPointer ? toPictureY(pointerY, p) : nil
         guard let x = axis(r.command["x"], curX), let y = axis(r.command["y"], curY) else { return done(.failed) }
@@ -613,7 +626,9 @@ final class SkydiveSession {
            previous.x == x, previous.y == y, now - previous.endNs <= Self.doubleTapLimitNs {
             second = true
         }
-        if !second && !fresh(picture) { return done(.skipped) }
+        // A long press opens something new, so it needs a current picture and nothing follows it blind.
+        let usable = button == "left" ? tappable(picture) : fresh(picture)
+        if !second && !usable { return done(.skipped) }
         if !device.canControl() { return done(.skipped) }
         let hold = button == "right" ? Self.longPressMs : Self.tapMs
         // The first of two clicks on one picture is a double tap in the making: don't hold it back.
@@ -637,7 +652,7 @@ final class SkydiveSession {
                     }
                     movedSinceTap = false
                 }
-                settled(outcome, quick: pairing, then: done)
+                settled(outcome, quick: pairing, tapOn: button == "left" ? picture : nil, then: done)
             }
         }
         let wait = second ? Self.doubleTapGapNs - (now - previous!.endNs) : 0
@@ -651,7 +666,7 @@ final class SkydiveSession {
 
     private func doubleClick(_ r: Ready, _ picture: Pictures.Picture?, _ done: @escaping (Status) -> Void) {
         if !aimFromCommand(r.command, picture) || !hasPointer { return done(.failed) }
-        if !fresh(picture) || !device.canControl() { return done(.skipped) }
+        if !tappable(picture) || !device.canControl() { return done(.skipped) }
         let x = pointerX
         let y = pointerY
         device.pointer(x, y, press: true)
@@ -668,7 +683,7 @@ final class SkydiveSession {
                 device.tap(x, y, holdMs: Self.tapMs) { [self] secondTap in
                     chainStamp = nil
                     lastTap = nil
-                    settled(secondTap, then: done)
+                    settled(secondTap, tapOn: picture, then: done)
                 }
             }
         }

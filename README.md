@@ -35,6 +35,8 @@ phone lists as **iOS Portal**. Keep it running:
 
 The card shows what ChatGPT is doing, and its replies are read aloud. Come back to the app to stop, or to
 turn the microphone off. A session ends after 30 minutes, when ChatGPT hangs up, or when the runner stops.
+Taps that ChatGPT plans on one picture of the screen, as on a keypad, run one after another. Anything else
+it asks for after an input waits until it has seen the screen again.
 
 English replies are spoken by [Phonon](https://huggingface.co/litert-community/phonon-31m-en) on the device,
 through MediaPipe. Its 87 MB model is downloaded once, never over cellular or in Low Data Mode; until it is
