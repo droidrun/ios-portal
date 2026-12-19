@@ -14,7 +14,13 @@ protocol ScreenControl: AnyObject, Sendable {
     func home() async throws
     /// Does a system action its own way. False when it has none, which leaves the action to an edge swipe.
     func system(_ action: SystemAction) async throws -> Bool
+    /// Counts as someone using the phone, so Auto-Lock doesn't end the session. Nothing on screen reacts.
+    func stayAwake() async throws
     func close()
+}
+
+extension ScreenControl {
+    func stayAwake() async throws {}
 }
 
 extension RunnerClient: ScreenControl {

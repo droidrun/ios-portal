@@ -406,6 +406,14 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertEqual(rig.replies, ["Three apps are open"])
     }
 
+    func testClearingDrawingsSucceedsWithNothingDrawn() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, #"{"type":"computer.clear"}"#), (10, #"{"type":"computer.annotations.clear"}"#))
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded"])
+    }
+
     func testLabelsAreReadAloud() {
         let rig = Rig()
         rig.start()

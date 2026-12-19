@@ -521,7 +521,7 @@ final class SkydiveSession {
             device.banner(text)
             reply(text)
             done(.succeeded)
-        case "computer.annotations.clear": done(.succeeded)
+        case "computer.annotations.clear", "computer.clear": done(.succeeded) // Nothing was drawn.
         default: done(.failed) // The drawing commands too: nothing can be drawn over other apps on iOS.
         }
     }

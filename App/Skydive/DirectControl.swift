@@ -86,15 +86,14 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     }
 
     func type(_ text: String) async throws {
-        // Keys are pressed as on a US hardware keyboard, which has none for other letters.
+        // Keys are pressed as on a US hardware keyboard, which has none for other scripts or emoji.
         guard let strokes = HidKeys.strokes(text) else {
-            throw RunnerClient.Failure.rejected("Direct control can only type English letters, digits and symbols")
+            throw RunnerClient.Failure.rejected("Direct control types as a US keyboard, which has no keys for some of this text")
         }
         var events: [(UInt16, Bool)] = []
         for s in strokes {
-            if s.shift { events.append((HidKeys.leftShift, true)) }
-            events += [(s.usage, true), (s.usage, false)]
-            if s.shift { events.append((HidKeys.leftShift, false)) }
+            let held = (s.option ? [HidKeys.leftAlt] : []) + (s.shift ? [HidKeys.leftShift] : [])
+            events += held.map { ($0, true) } + [(s.usage, true), (s.usage, false)] + held.reversed().map { ($0, false) }
         }
         try await press(events)
     }
@@ -126,6 +125,11 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
             return false
         }
         return true
+    }
+
+    func stayAwake() async throws {
+        // A touch report with no finger down: the phone takes it for activity and no app sees a touch.
+        try await call { s, err, n in sd_touch(s, false, 32768, 32768, err, n) }
     }
 
     private func button(_ usage: UInt16, times: UInt32 = 1) async throws {

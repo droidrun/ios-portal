@@ -83,7 +83,8 @@ What to know:
 
 - The VPN is on only during a session, and shows the VPN icon. iOS runs one VPN at a time, so another VPN
   app is switched off while Skydive runs.
-- Typing presses keys as a US hardware keyboard would: English letters, digits and symbols. Other text is
+- Typing presses keys as a US hardware keyboard would, Option combinations included: English letters,
+  digits, symbols, and accented letters such as é, ü, ñ and ç. Text in other scripts, and emoji, is
   refused.
 - The screen comes as screenshots, one or two a second on a busy screen and up to five on a plain one, so
   ChatGPT sees changes later than with the runner. The services can stream video, but while that stream runs
@@ -121,7 +122,10 @@ away, as you would. Locking the phone isn't offered: it would end the session.
   the runner stops (`Ctrl-C`, or hold both volume buttons on the phone).
 - No drawing on screen: iOS can't draw over other apps, so the session doesn't offer it to ChatGPT, and
   refuses the lines and boxes it sends anyway. Text it places on screen is read aloud instead.
-- Auto-Lock still applies. Once the phone locks, ChatGPT sees a black screen until you unlock it.
+- With direct control the phone stays awake while a session runs. If you lock it yourself, or with the
+  runner when Auto-Lock does, ChatGPT sees a black screen until you unlock it.
+- Saying "stop talking" doesn't stop a reply that is being read: ChatGPT doesn't know its text is spoken.
+  Stop the session or turn the volume down.
 - Portrait only. A drag is played back in one go when ChatGPT lets go.
 - Hardware-key shortcuts (Cmd+A, arrows) need a text field that takes hardware keys.
 - Replies are played outside WebRTC's voice processing, so the microphone picks them up while it stays on.

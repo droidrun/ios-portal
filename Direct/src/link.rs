@@ -46,6 +46,7 @@ impl Dead {
 pub struct Link {
     _pairing: RemotePairingClient<RpPairingSocket<TcpStream>>,
     _adapter: AdapterHandle,
+    handshake: RsdHandshake,
     touch: UniversalHidServiceClient<Box<dyn ReadWrite>>,
     buttons: IndigoHidClient<Box<dyn ReadWrite>>,
     screen: Option<Screen>,
@@ -108,7 +109,7 @@ impl Link {
             .map_err(|e| format!("screenshot service: {e:?}"))?;
         let dead = Arc::new(Dead::default());
         let screen = Some(Screen { client: screen, dead: dead.clone() });
-        Ok(Self { _pairing: pairing, _adapter: adapter, touch, buttons, screen, dead })
+        Ok(Self { _pairing: pairing, _adapter: adapter, handshake, touch, buttons, screen, dead })
     }
 
     /// The screen as a PNG.
@@ -163,11 +164,17 @@ impl Link {
         Ok(())
     }
 
+    /// The names of the services the phone offers.
+    pub fn services(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.handshake.services.keys().cloned().collect();
+        names.sort();
+        names
+    }
+
     fn lost(&self, why: String) -> String {
         self.dead.set();
         why
     }
-
 }
 
 /// A finger reports its place this often while it moves.

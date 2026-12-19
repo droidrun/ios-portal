@@ -69,6 +69,11 @@ enum DirectSelfCheck {
         _ = await step("clear") { try await control.type(String(repeating: "\u{8}", count: 9)) }
         try? await Task.sleep(nanoseconds: 700_000_000)
         await shot(4)
+        let accented = "Café über “ñ” €5…"
+        _ = await step("accents") { try await control.type(accented) }
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        await shot(7)
+        _ = await step("clear the accents") { try await control.type(String(repeating: "\u{8}", count: accented.count)) }
         note("mic in the background: \(mic.take())")
         _ = await step("home again") { try await control.home() }
         try? await Task.sleep(nanoseconds: 1_000_000_000)

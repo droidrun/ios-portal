@@ -22,6 +22,8 @@ final class SkydiveController: ObservableObject {
     static let efforts = ["low", "medium", "high"]
     private static let maxSessionMs: Int64 = 30 * 60 * 1000
     private static let frameEveryMs: Int64 = 125
+    /// Well under the shortest Auto-Lock setting, 30 seconds.
+    private static let stayAwakeEveryNs: Int64 = 20_000_000_000
     private let logger = Logger(subsystem: "com.mobilerun.skydive", category: "session")
 
     @Published private(set) var phase: Phase = .idle
@@ -69,6 +71,9 @@ final class SkydiveController: ObservableObject {
         keepListening = UserDefaults.standard.object(forKey: "keepListening") as? Bool ?? true
         RunnerClient.adoptLaunchEnvironment()
         refreshAccount()
+        #if !targetEnvironment(simulator)
+        Loopback.stopLeftover()
+        #endif
         #if DEBUG && !targetEnvironment(simulator)
         DirectSelfCheck.runIfAsked()
         #endif
@@ -271,8 +276,14 @@ final class SkydiveController: ObservableObject {
         captureTask = Task {
             var size: (Int, Int)?
             var failures = 0
+            var awakeAt = uptimeNs()
             while !Task.isCancelled, phase == .live, let peer {
                 let started = uptimeNs()
+                if started - awakeAt > Self.stayAwakeEveryNs {
+                    awakeAt = started
+                    // Beside the pictures, so one never waits behind a long swipe.
+                    Task { try? await client.stayAwake() }
+                }
                 do {
                     let frame = try await client.frame()
                     if Task.isCancelled || phase != .live { break }

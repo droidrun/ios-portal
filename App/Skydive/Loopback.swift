@@ -9,8 +9,21 @@ enum Loopback {
         let errorDescription: String?
     }
 
+    private static let lock = NSLock()
+    private static var leftover: Task<Void, Never>?
+
+    /// Stops a tunnel left up by a run of the app that was killed, when the app starts. `start()` waits for it.
+    static func stopLeftover() {
+        let task = Task {
+            let managers = (try? await NETunnelProviderManager.loadAllFromPreferences()) ?? []
+            managers.forEach { $0.connection.stopVPNTunnel() }
+        }
+        lock.withLock { leftover = task }
+    }
+
     /// Installs the VPN the first time (iOS asks the user once) and waits until it is up.
     static func start() async throws {
+        await lock.withLock { leftover }?.value
         let manager = try await NETunnelProviderManager.loadAllFromPreferences().first ?? NETunnelProviderManager()
         let proto = NETunnelProviderProtocol()
         proto.providerBundleIdentifier = (Bundle.main.bundleIdentifier ?? "com.mobilerun.skydive") + ".tunnel"

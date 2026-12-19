@@ -1,10 +1,12 @@
 import Foundation
 
-/// Keys on the HID keyboard page (0x07), US layout, as the direct backend presses them.
+/// Keys on the HID keyboard page (0x07), US layout with its Option combinations, as the direct backend
+/// presses them.
 enum HidKeys {
     struct Stroke: Equatable {
         var usage: UInt16
         var shift = false
+        var option = false
     }
 
     static let leftCtrl: UInt16 = 0xE0
@@ -44,21 +46,52 @@ enum HidKeys {
         "_": "-", "+": "=", "{": "[", "}": "]", "|": "\\", ":": ";", "\"": "'", "~": "`", "<": ",", ">": ".", "?": "/",
     ]
 
-    /// The keystroke that types `c`, or nil when the US layout has no key for it.
+    /// What Option turns a key into, by the character the key types without it.
+    private static let option: [Character: Character] = [
+        "å": "a", "ç": "c", "ß": "s", "ø": "o", "æ": "'", "œ": "q", "µ": "m", "π": "p", "©": "g", "®": "r",
+        "¡": "1", "™": "2", "£": "3", "¢": "4", "∞": "5", "§": "6", "¶": "7", "•": "8", "ª": "9", "º": "0",
+        "¥": "y", "–": "-", "≠": "=", "“": "[", "‘": "]", "«": "\\", "…": ";", "≤": ",", "≥": ".", "÷": "/",
+        "\u{A0}": " ",
+    ]
+
+    /// The same with Shift held too.
+    private static let shiftedOption: [Character: Character] = [
+        "Å": "a", "Ç": "c", "Ø": "o", "Æ": "'", "Œ": "q", "ı": "b", "€": "2", "°": "8", "¿": "/",
+        "—": "-", "±": "=", "”": "[", "’": "]", "»": "\\",
+    ]
+
+    /// Accents by their combining mark: the key Option turns into the accent, and the letters it goes on.
+    private static let accents: [UInt32: (key: Character, on: String)] = [
+        0x300: ("`", "aeiou"), 0x301: ("e", "aeiou"), 0x302: ("i", "aeiou"), 0x303: ("n", "ano"), 0x308: ("u", "aeiouy"),
+    ]
+
+    /// The keystroke that types `c`, or nil when the US layout has no single key for it.
     static func stroke(_ c: Character) -> Stroke? {
         if c == "\r\n" { return Stroke(usage: 0x28) }
         if let u = plain[c] { return Stroke(usage: u) }
         if let base = shifted[c], let u = plain[base] { return Stroke(usage: u, shift: true) }
         if c.isASCII, c.isUppercase, let u = plain[Character(c.lowercased())] { return Stroke(usage: u, shift: true) }
+        if let base = option[c], let u = plain[base] { return Stroke(usage: u, option: true) }
+        if let base = shiftedOption[c], let u = plain[base] { return Stroke(usage: u, shift: true, option: true) }
         return nil
+    }
+
+    /// The keystrokes that type `c`: one, or for an accented letter the accent's key and then the letter.
+    static func strokes(_ c: Character) -> [Stroke]? {
+        if let s = stroke(c) { return [s] }
+        let parts = Array(String(c).decomposedStringWithCanonicalMapping.unicodeScalars)
+        guard parts.count == 2, let accent = accents[parts[1].value], let key = plain[accent.key] else { return nil }
+        let letter = Character(parts[0])
+        guard accent.on.contains(letter.lowercased()), let s = stroke(letter) else { return nil }
+        return [Stroke(usage: key, option: true), s]
     }
 
     /// The keystrokes that type `text`, or nil when some character has no key.
     static func strokes(_ text: String) -> [Stroke]? {
         var out: [Stroke] = []
         for c in text {
-            guard let s = stroke(c) else { return nil }
-            out.append(s)
+            guard let s = strokes(c) else { return nil }
+            out += s
         }
         return out
     }
@@ -83,6 +116,7 @@ enum HidKeys {
             default: return nil
             }
         }
+        if key.option && !held.contains(leftAlt) { held.append(leftAlt) }
         if key.shift && !held.contains(leftShift) { held.append(leftShift) }
         return held + [key.usage]
     }

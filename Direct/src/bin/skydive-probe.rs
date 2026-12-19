@@ -1,7 +1,9 @@
 //! Development check from a Mac: connects to a phone over the network with a RemotePairing file and runs steps.
 //! usage: skydive-probe <ip> <pairing file> [steps...]
-//! Steps: home | switcher | sleep:<ms> | tap:<x>,<y> | swipe:<x1>,<y1>,<x2>,<y2> | press:<hex usage> | down:<hex> | up:<hex>
-//!        | stroke:<x>,<y>,<ms>,<x>,<y>,<ms>... | button:<hex page>,<hex usage> | shot:<file.png> | shots:<count>
+//! Steps: services | home | switcher | sleep:<ms> | tap:<x>,<y> | swipe:<x1>,<y1>,<x2>,<y2>
+//!        | lift:<x>,<y> (a report with no finger down) | stroke:<x>,<y>,<ms>,<x>,<y>,<ms>...
+//!        | press:<hex usage> | down:<hex> | up:<hex> | button:<hex page>,<hex usage>
+//!        | shot:<file.png> | shots:<count>
 //! Coordinates are 0-65535.
 
 use skydive_direct::link::Link;
@@ -28,12 +30,19 @@ async fn main() {
         let hex = matches!(name, "down" | "up" | "press" | "button");
         let n: Vec<u32> = rest.split(',').filter_map(|v| if hex { u32::from_str_radix(v, 16).ok() } else { v.parse().ok() }).collect();
         let result = match (name, n.as_slice()) {
+            ("services", _) => {
+                for name in link.services() {
+                    println!("{name}");
+                }
+                Ok(())
+            }
             ("home", _) => link.button(0x0C, 0x40, 1).await,
             ("switcher", _) => link.button(0x0C, 0x40, 2).await,
             ("sleep", [ms]) => {
                 tokio::time::sleep(Duration::from_millis(*ms as u64)).await;
                 Ok(())
             }
+            ("lift", [x, y]) => link.touch(false, *x as u16, *y as u16).await,
             ("tap", [x, y]) => link.stroke(&[(*x as u16, *y as u16, 0), (*x as u16, *y as u16, 60)]).await,
             ("swipe", [x1, y1, x2, y2]) => {
                 let mid = (((x1 + x2) / 2) as u16, ((y1 + y2) / 2) as u16, 150);
