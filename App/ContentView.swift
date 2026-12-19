@@ -157,15 +157,15 @@ struct OptionsSheet: View {
                 }
                 Section {
                     Picker("While ChatGPT speaks", selection: $skydive.keepListening) {
-                        Text("Pause the microphone").tag(false)
                         Text("Keep listening").tag(true)
+                        Text("Pause the microphone").tag(false)
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
                 } header: {
                     Text("While ChatGPT speaks")
                 } footer: {
-                    Text("Keep listening lets you interrupt ChatGPT. It relies on the phone's echo cancellation, so some phones may hear ChatGPT's own voice.")
+                    Text("Keep listening lets you interrupt ChatGPT. If ChatGPT starts answering its own voice, pause the microphone instead: it then hears nothing until a reply ends.")
                 }
                 if skydive.signedIn {
                     Section {

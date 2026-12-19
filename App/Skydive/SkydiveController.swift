@@ -37,7 +37,8 @@ final class SkydiveController: ObservableObject {
     @Published var effort: String {
         didSet { UserDefaults.standard.set(effort, forKey: "effort") }
     }
-    /// Leaves the microphone on while a reply is read aloud, so the user can interrupt ChatGPT.
+    /// Leaves the microphone on while a reply is read aloud, so the user can interrupt ChatGPT. On unless
+    /// the user turned it off.
     @Published var keepListening: Bool {
         didSet {
             UserDefaults.standard.set(keepListening, forKey: "keepListening")
@@ -65,7 +66,7 @@ final class SkydiveController: ObservableObject {
     init() {
         let saved = UserDefaults.standard.string(forKey: "effort") ?? "low"
         effort = Self.efforts.contains(saved) ? saved : "low"
-        keepListening = UserDefaults.standard.bool(forKey: "keepListening")
+        keepListening = UserDefaults.standard.object(forKey: "keepListening") as? Bool ?? true
         RunnerClient.adoptLaunchEnvironment()
         refreshAccount()
         #if DEBUG && !targetEnvironment(simulator)
@@ -151,7 +152,7 @@ final class SkydiveController: ObservableObject {
         applyMic()
     }
 
-    /// The microphone rests while a reply is read aloud, unless the user chose to keep listening.
+    /// The microphone rests while a reply is read aloud if the user chose to pause it.
     private func applyMic() {
         let on = !muted && !(speaking && !keepListening)
         peer?.setMicOn(on)

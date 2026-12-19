@@ -38,9 +38,9 @@ turn the microphone off. A session ends after 30 minutes, when ChatGPT hangs up,
 English replies are spoken by [Phonon](https://huggingface.co/litert-community/phonon-31m-en) on the device,
 through MediaPipe. Its 87 MB model is downloaded once, never over cellular or in Low Data Mode; until it is
 there, the best installed system voice speaks. Replies in other languages are read by the system voice in
-their own language when a voice for it is installed. The microphone pauses while a reply is read, so ChatGPT
-doesn't hear itself. In the options, **While ChatGPT speaks → Keep listening** leaves it on so you can
-interrupt. A reply stops when ChatGPT answers something new: right after a typed instruction, or at its first
+their own language when a voice for it is installed. The microphone stays on while a reply is read, so you can
+interrupt. If ChatGPT answers its own voice, choose **While ChatGPT speaks → Pause the microphone** in the
+options: it then hears nothing until the reply ends. A reply stops when ChatGPT answers something new: right after a typed instruction, or at its first
 words after a pause. Taps after a pause, as between moves in a game, and noise in the room never cut it.
 
 ## Run it on an iPhone or iPad
@@ -124,8 +124,9 @@ away, as you would. Locking the phone isn't offered: it would end the session.
 - Auto-Lock still applies. Once the phone locks, ChatGPT sees a black screen until you unlock it.
 - Portrait only. A drag is played back in one go when ChatGPT lets go.
 - Hardware-key shortcuts (Cmd+A, arrows) need a text field that takes hardware keys.
-- Keep listening counts on echo cancellation, but replies are played outside WebRTC's voice processing, so
-  the phone may hear them.
+- Replies are played outside WebRTC's voice processing, so the microphone picks them up while it stays on.
+  ChatGPT didn't answer its own voice in testing; pausing the microphone rules it out, but then anything
+  said during a reply is lost.
 
 ## Develop
 
