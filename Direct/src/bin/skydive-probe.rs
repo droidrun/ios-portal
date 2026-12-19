@@ -1,7 +1,8 @@
 //! Development check from a Mac: connects to a phone over the network with a RemotePairing file and runs steps.
 //! usage: skydive-probe <ip> <pairing file> [steps...]
 //! Steps: home | sleep:<ms> | tap:<x>,<y> | swipe:<x1>,<y1>,<x2>,<y2> | press:<hex usage> | down:<hex> | up:<hex>
-//!        | shot:<file.jpg> | shots:<count>          (coordinates 0-65535)
+//!        | stroke:<x>,<y>,<ms>,<x>,<y>,<ms>... | button:<hex page>,<hex usage> | shot:<file.png> | shots:<count>
+//! Coordinates are 0-65535.
 
 use skydive_direct::link::Link;
 use std::time::{Duration, Instant};
@@ -24,7 +25,7 @@ async fn main() {
     eprintln!("connected in {} ms", started.elapsed().as_millis());
     for step in args.iter().skip(3) {
         let (name, rest) = step.split_once(':').unwrap_or((step, ""));
-        let hex = matches!(name, "down" | "up" | "press");
+        let hex = matches!(name, "down" | "up" | "press" | "button");
         let n: Vec<u32> = rest.split(',').filter_map(|v| if hex { u32::from_str_radix(v, 16).ok() } else { v.parse().ok() }).collect();
         let result = match (name, n.as_slice()) {
             ("home", _) => link.button(0x0C, 0x40).await,
@@ -37,6 +38,11 @@ async fn main() {
                 let mid = (((x1 + x2) / 2) as u16, ((y1 + y2) / 2) as u16, 150);
                 link.stroke(&[(*x1 as u16, *y1 as u16, 0), mid, (*x2 as u16, *y2 as u16, 300)]).await
             }
+            ("stroke", points) if !points.is_empty() && points.len() % 3 == 0 => {
+                let points: Vec<(u16, u16, u32)> = points.chunks(3).map(|p| (p[0] as u16, p[1] as u16, p[2])).collect();
+                link.stroke(&points).await
+            }
+            ("button", [page, usage]) => link.button(*page as u16, *usage as u16).await,
             ("down", [u]) => link.key(*u as u16, true).await,
             ("up", [u]) => link.key(*u as u16, false).await,
             ("press", [u]) => {

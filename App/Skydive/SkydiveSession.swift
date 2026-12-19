@@ -74,7 +74,7 @@ final class SkydiveSession {
     static let frameAfterInputMs: Int64 = 70
     static let resultAfterInputMs: Int64 = 130
     static let safetyBanner = "ChatGPT is double-checking this step…"
-    private static let loggedFields: Set<String> = ["x", "y", "button", "dx", "dy", "duration_ms", "ms", "gesture", "tool", "color", "size"]
+    private static let loggedFields: Set<String> = ["x", "y", "button", "dx", "dy", "duration_ms", "ms", "gesture", "tool", "color", "size", "name"]
     private static let terminalTypes: Set<String> = ["computer.stop", "computer.hangup"]
     private static let keyTypes: Set<String> = ["computer.press", "computer.hotkey", "computer.hold", "computer.release"]
 
@@ -442,10 +442,11 @@ final class SkydiveSession {
 
     private func log(_ r: Ready, _ status: Status) {
         let c = r.command
-        // Text, keys and characters can be private: log only their length.
+        // Text and single characters can be private: log only their length. A longer key is a key's name.
         let detail = c.keys.filter { $0 != "type" && $0 != "points" }.sorted().map { key -> String in
             let v = Json.describe(c[key])
-            return Self.loggedFields.contains(key) ? "\(key)=\(v.prefix(40))" : "\(key)=<\(v.count)>"
+            let shown = Self.loggedFields.contains(key) || (key == "key" && v.count > 1)
+            return shown ? "\(key)=\(v.prefix(40))" : "\(key)=<\(v.count)>"
         }.joined(separator: " ")
         link.log("\(c.str("type")) \(detail) -> \(status.wire)")
     }
@@ -806,9 +807,10 @@ final class SkydiveSession {
         case "undo": return KeyChord(key: "z", cmd: true)
         case "redo": return KeyChord(key: "z", cmd: true, shift: true)
         case "back", "browser_back": return KeyChord(key: "back")
-        case "home": return KeyChord(key: "go_home")
-        case "recents", "app_switcher": return KeyChord(key: "recents")
-        case "spotlight": return KeyChord(key: "spotlight")
+        case "home", "home_screen", "launchpad", "show_desktop": return KeyChord(key: "go_home")
+        case "recents", "app_switcher", "mission_control", "app_expose": return KeyChord(key: "recents")
+        case "spotlight", "search": return KeyChord(key: "spotlight")
+        case "notification_center", "control_center", "volume_up", "volume_down": return KeyChord(key: name.lowercased())
         default: return nil
         }
     }

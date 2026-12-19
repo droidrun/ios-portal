@@ -90,9 +90,29 @@ What to know:
   iOS silences every app's microphone, as it does for iPhone Mirroring, and it won't start the stream while a
   microphone is in use.
 - Developer Mode must stay on.
+- Mac shortcuts for system actions (Cmd+H, Cmd+Tab, Cmd+Space) and swipes up from the bottom edge do
+  nothing when they come from these services, so Skydive presses the Home button instead: once for home,
+  twice for the app switcher.
 
 `Direct/target/release/skydive-probe`, built with `cargo build --release` in `Direct/`, checks a phone from a
 Mac over the network with a pairing file: it runs input steps and takes screenshots.
+
+## Home, back and the app switcher
+
+A phone does these with a button or an edge swipe, and ChatGPT is told it drives a Mac, so Skydive turns
+what it asks for into the phone's action:
+
+| ChatGPT asks for | The phone does |
+|---|---|
+| Cmd+H, Cmd+Q, Cmd+M, the Home key, or a long drag up from the bottom edge | Home screen |
+| Cmd+Tab, Ctrl+Up, or a short drag up from the bottom edge | App switcher |
+| Cmd+[, or a drag in from the left edge | Back |
+| Cmd+Space | Search |
+| A drag down from the top edge | Notification Center, or Control Center from the right corner |
+| Volume up or down keys | Volume buttons (direct control only) |
+
+Closing an app means leaving it. To quit one for good, ChatGPT opens the app switcher and swipes its card
+away, as you would. Locking the phone isn't offered: it would end the session.
 
 ## Limits
 
@@ -112,9 +132,12 @@ xcodegen generate   # after changing project.yml
 xcodebuild test -project Skydive.xcodeproj -scheme Skydive -destination "platform=iOS Simulator,name=iPhone 17 Pro"
 ```
 
-The unit tests cover the session logic, key parsing, picture stamps, signaling, and the direct backend's key
-map and screenshot decoding.
+The unit tests cover the session logic, key parsing, system actions, picture stamps, signaling, and the direct
+backend's key map and screenshot decoding. `cargo test --lib` in `Direct/` covers how finger paths are smoothed.
 
 A debug build launched with `SKYDIVE_DIRECT_CHECK=1` checks direct control on the phone: it goes home, opens
-search, types and clears, and saves what the screen showed and how loud the microphone was to the app's
-`Documents/direct-check*`.
+search, types and clears, opens the app switcher and Control Center, and saves what the screen showed and
+how loud the microphone was to the app's `Documents/direct-check*`.
+
+The session writes each command ChatGPT sent and its result to the phone's log (subsystem
+`com.mobilerun.skydive`), without typed text or single characters.

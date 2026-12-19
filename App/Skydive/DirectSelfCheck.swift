@@ -3,7 +3,8 @@ import AVFAudio
 import UIKit
 
 /// Development check of direct control, run by launching with SKYDIVE_DIRECT_CHECK=1: goes home, opens search,
-/// types and clears it, and saves what the screen showed at each step to Documents/direct-check*. It also
+/// types and clears it, opens the app switcher and Control Center, and saves what the screen showed at each
+/// step to Documents/direct-check*. It also
 /// measures the microphone, which must stay live: iOS silences it for every app while the phone's screen is
 /// streamed through the display service, which is why direct control takes screenshots instead.
 enum DirectSelfCheck {
@@ -70,6 +71,23 @@ enum DirectSelfCheck {
         await shot(4)
         note("mic in the background: \(mic.take())")
         _ = await step("home again") { try await control.home() }
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        _ = await step("app switcher") { _ = try await control.system(.recents) }
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        await shot(5)
+        _ = await step("home from the switcher") { try await control.home() }
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        if let swipe = SystemAction.controls.swipe(width: w, height: h) {
+            _ = await step("control center") { try await control.path(swipe) }
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            await shot(6)
+            _ = await step("home from control center") { try await control.home() }
+        }
+        _ = await step("volume up and back down") {
+            _ = try await control.system(.volumeUp)
+            try await Task.sleep(nanoseconds: 300_000_000)
+            _ = try await control.system(.volumeDown)
+        }
         control.close()
         try? await Task.sleep(nanoseconds: 1_500_000_000)
         _ = mic.take()

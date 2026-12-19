@@ -12,11 +12,18 @@ protocol ScreenControl: AnyObject, Sendable {
     func type(_ text: String) async throws
     func key(_ name: String, modifiers: [String]) async throws
     func home() async throws
+    /// Does a system action its own way. False when it has none, which leaves the action to an edge swipe.
+    func system(_ action: SystemAction) async throws -> Bool
     func close()
 }
 
 extension RunnerClient: ScreenControl {
     var lostMessage: String { "Lost the control runner" }
+    func system(_ action: SystemAction) async throws -> Bool {
+        guard action == .home else { return false }
+        try await home()
+        return true
+    }
     func close() {}
 }
 

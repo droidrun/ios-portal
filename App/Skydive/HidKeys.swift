@@ -12,9 +12,11 @@ enum HidKeys {
     static let leftAlt: UInt16 = 0xE2
     static let leftCmd: UInt16 = 0xE3
 
-    /// The consumer-page Home button.
-    static let homePage: UInt16 = 0x0C
-    static let homeUsage: UInt16 = 0x40
+    /// Buttons on the consumer page.
+    static let buttonPage: UInt16 = 0x0C
+    static let homeButton: UInt16 = 0x40
+    static let volumeUpButton: UInt16 = 0xE9
+    static let volumeDownButton: UInt16 = 0xEA
 
     static let named: [String: UInt16] = {
         var keys: [String: UInt16] = [

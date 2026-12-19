@@ -100,7 +100,31 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     }
 
     func home() async throws {
-        try await call { s, err, n in sd_button(s, HidKeys.homePage, HidKeys.homeUsage, err, n) }
+        try await button(HidKeys.homeButton)
+    }
+
+    func system(_ action: SystemAction) async throws -> Bool {
+        switch action {
+        case .home:
+            try await home()
+        case .recents:
+            // Two presses of Home, as on a phone with that button: a swipe up from the bottom edge, like the
+            // Mac shortcuts for it, does nothing when it comes from here.
+            try await home()
+            try await Task.sleep(nanoseconds: 120_000_000)
+            try await home()
+        case .volumeUp:
+            try await button(HidKeys.volumeUpButton)
+        case .volumeDown:
+            try await button(HidKeys.volumeDownButton)
+        case .back, .spotlight, .notifications, .controls:
+            return false
+        }
+        return true
+    }
+
+    private func button(_ usage: UInt16) async throws {
+        try await call { s, err, n in sd_button(s, HidKeys.buttonPage, usage, err, n) }
     }
 
     func close() {

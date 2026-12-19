@@ -34,7 +34,9 @@ struct KeyChord: Equatable, CustomStringConvertible {
         "pagedown": "page_down", "next": "page_down", "pgdn": "page_down",
         " ": "space", "spacebar": "space", "\t": "tab",
         "browser_back": "back", "go_back": "back",
-        "app_switch": "recents", "overview": "recents",
+        "app_switch": "recents", "overview": "recents", "mission_control": "recents", "missioncontrol": "recents",
+        "launchpad": "go_home", "home_screen": "go_home",
+        "volumeup": "volume_up", "audiovolumeup": "volume_up", "volumedown": "volume_down", "audiovolumedown": "volume_down",
     ]
 
     private static let shifted: [Character: Character] = {

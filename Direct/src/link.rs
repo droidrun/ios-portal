@@ -99,7 +99,7 @@ impl Link {
     pub async fn stroke(&mut self, points: &[(u16, u16, u32)]) -> Result<(), String> {
         let Some(&last) = points.last() else { return Ok(()) };
         let start = Instant::now();
-        for &(x, y, at_ms) in points {
+        for (x, y, at_ms) in filled(points) {
             tokio::time::sleep_until(start + Duration::from_millis(at_ms.into())).await;
             self.touch.send_touchscreen(TOUCHSCREEN_STATE_CONTACT, x, y, None).await.map_err(|e| self.lost(format!("touch: {e:?}")))?;
         }
@@ -124,4 +124,59 @@ impl Link {
         why
     }
 
+}
+
+/// A finger reports its place this often while it moves.
+const STEP_MS: u32 = 10;
+
+/// The path with the points between its points filled in. A real screen reports a moving finger many times a
+/// second, and the phone doesn't take a path of a few far-apart points for a swipe.
+fn filled(points: &[(u16, u16, u32)]) -> Vec<(u16, u16, u32)> {
+    let mut out: Vec<(u16, u16, u32)> = Vec::new();
+    for &(x, y, at_ms) in points {
+        if let Some(&(px, py, pt)) = out.last() {
+            let span = at_ms.saturating_sub(pt);
+            if (px, py) != (x, y) {
+                for at in (STEP_MS..span).step_by(STEP_MS as usize) {
+                    let t = f64::from(at) / f64::from(span);
+                    let mid = |a: u16, b: u16| (f64::from(a) + (f64::from(b) - f64::from(a)) * t).round() as u16;
+                    out.push((mid(px, x), mid(py, y), pt + at));
+                }
+            }
+        }
+        out.push((x, y, at_ms));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::filled;
+
+    #[test]
+    fn a_move_is_filled_in_every_ten_ms() {
+        let path = filled(&[(0, 100, 0), (300, 400, 30)]);
+        assert_eq!(path, vec![(0, 100, 0), (100, 200, 10), (200, 300, 20), (300, 400, 30)]);
+    }
+
+    #[test]
+    fn a_hold_and_a_tap_stay_as_they_are() {
+        assert_eq!(filled(&[(5, 5, 0), (5, 5, 800)]), vec![(5, 5, 0), (5, 5, 800)]);
+        assert_eq!(filled(&[(5, 5, 0)]), vec![(5, 5, 0)]);
+        assert!(filled(&[]).is_empty());
+    }
+
+    #[test]
+    fn close_points_and_backward_times_add_nothing() {
+        assert_eq!(filled(&[(0, 0, 0), (9, 9, 10), (20, 20, 5)]), vec![(0, 0, 0), (9, 9, 10), (20, 20, 5)]);
+    }
+
+    #[test]
+    fn a_move_down_the_screen_keeps_its_ends() {
+        let path = filled(&[(65535, 65535, 0), (0, 0, 250)]);
+        assert_eq!(path.first(), Some(&(65535, 65535, 0)));
+        assert_eq!(path.last(), Some(&(0, 0, 250)));
+        assert_eq!(path.len(), 26);
+        assert!(path.windows(2).all(|w| w[0].2 < w[1].2 && w[0].0 > w[1].0));
+    }
 }

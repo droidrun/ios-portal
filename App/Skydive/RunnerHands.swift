@@ -52,8 +52,13 @@ final class RunnerHands: SkydiveDevice {
     }
 
     func touchUp(done: @escaping (Outcome) -> Void) {
-        guard let h = held, let last = h.points.last else { return done(.refused) }
+        guard let h = held, let first = h.points.first, let last = h.points.last else { return done(.refused) }
         held = nil
+        // A drag from a screen edge is a system gesture, which a replayed press doesn't always set off.
+        if let action = SystemAction.from(dragFrom: CGPoint(x: first[0], y: first[1]), to: CGPoint(x: last[0], y: last[1]),
+                                          width: Double(width), height: Double(height)) {
+            return perform(action, done)
+        }
         let end = max(seconds(since: h.startNs), last[2] + 0.05)
         run(done) { try await $0.path(h.points + [[last[0], last[1], end]]) }
     }
@@ -91,30 +96,30 @@ final class RunnerHands: SkydiveDevice {
     }
 
     func key(_ chord: KeyChord, done: @escaping (Outcome) -> Void) {
-        let w = Double(width), h = Double(height)
+        if let action = SystemAction.from(chord) { return perform(action, done) }
         if let text = chord.typed { return type(text, done: done) }
-        switch chord.key {
-        case "go_home":
-            run(done) { try await $0.home() }
-        case "back":
-            run(done) { try await $0.path([[1, h * 0.5, 0], [w * 0.35, h * 0.5, 0.12], [w * 0.75, h * 0.5, 0.25]]) }
-        case "recents":
-            run(done) { try await $0.path([[w / 2, h - 2, 0], [w / 2, h * 0.75, 0.25], [w / 2, h * 0.6, 0.5], [w / 2, h * 0.6, 1.1]]) }
-        case "spotlight":
-            let at = turn
-            run(done) { [self] client in
+        if chord.plain, let typed = Self.plainKeys[chord.key] { return type(typed, done: done) }
+        var mods: [String] = []
+        if chord.cmd || chord.ctrl { mods.append("cmd") }
+        if chord.alt { mods.append("alt") }
+        if chord.shift { mods.append("shift") }
+        run(done) { try await $0.key(chord.key, modifiers: mods) }
+    }
+
+    private func perform(_ action: SystemAction, _ done: @escaping (Outcome) -> Void) {
+        let w = Double(width), h = Double(height)
+        let at = turn
+        run(done) { [self] client in
+            if action == .spotlight {
+                // Search opens with a swipe down on the home screen.
                 try await client.home()
                 try await Task.sleep(nanoseconds: 700_000_000)
                 if turn != at { throw CancellationError() }
-                try await client.path([[w / 2, h * 0.4, 0], [w / 2, h * 0.55, 0.15], [w / 2, h * 0.65, 0.3]])
+                return try await client.path([[w / 2, h * 0.4, 0], [w / 2, h * 0.55, 0.15], [w / 2, h * 0.65, 0.3]])
             }
-        default:
-            if chord.plain, let typed = Self.plainKeys[chord.key] { return type(typed, done: done) }
-            var mods: [String] = []
-            if chord.cmd || chord.ctrl { mods.append("cmd") }
-            if chord.alt { mods.append("alt") }
-            if chord.shift { mods.append("shift") }
-            run(done) { try await $0.key(chord.key, modifiers: mods) }
+            if try await client.system(action) { return }
+            guard let swipe = action.swipe(width: w, height: h) else { throw RunnerClient.Failure.rejected("Not available here") }
+            try await client.path(swipe)
         }
     }
 

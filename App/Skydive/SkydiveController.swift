@@ -337,7 +337,8 @@ extension SkydiveController: SkydiveLink {
         if cut { voice?.hush() }
     }
 
-    func log(_ line: String) { logger.debug("\(line, privacy: .public)") }
+    /// Kept in the phone's log, to tell afterwards what ChatGPT asked for. The session leaves out anything typed.
+    func log(_ line: String) { logger.notice("\(line, privacy: .public)") }
 }
 
 extension SkydiveController: SkydivePeerEvents {
