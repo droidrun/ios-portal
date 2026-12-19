@@ -48,8 +48,33 @@ pub struct Link {
     _adapter: AdapterHandle,
     touch: UniversalHidServiceClient<Box<dyn ReadWrite>>,
     buttons: IndigoHidClient<Box<dyn ReadWrite>>,
-    screen: ScreenCaptureServiceClient<Box<dyn ReadWrite>>,
+    screen: Option<Screen>,
     pub dead: Arc<Dead>,
+}
+
+/// A link's screenshot service. It can be taken out of the link, so that a picture, which takes most of a
+/// second, is fetched beside touches and keys rather than ahead of them.
+pub struct Screen {
+    client: ScreenCaptureServiceClient<Box<dyn ReadWrite>>,
+    dead: Arc<Dead>,
+}
+
+impl Screen {
+    /// The screen as a PNG, the only format the service gives.
+    pub async fn shot(&mut self) -> Result<Vec<u8>, String> {
+        let result = match tokio::time::timeout(SHOT_TIMEOUT, self.client.take_screenshot(None, ImageFormat::Png)).await {
+            Ok(Ok(png)) => return Ok(png),
+            Ok(Err(e)) => format!("screenshot: {e:?}"),
+            Err(_) => "screenshot: timed out".into(),
+        };
+        self.dead.set();
+        Err(result)
+    }
+
+    /// Whether this is `link`'s own screenshot service, not one left over from a link since replaced.
+    pub fn of(&self, link: &Link) -> bool {
+        Arc::ptr_eq(&self.dead, &link.dead)
+    }
 }
 
 impl Link {
@@ -81,12 +106,25 @@ impl Link {
         let screen = ScreenCaptureServiceClient::connect_rsd(&mut adapter, &mut handshake)
             .await
             .map_err(|e| format!("screenshot service: {e:?}"))?;
-        Ok(Self { _pairing: pairing, _adapter: adapter, touch, buttons, screen, dead: Arc::new(Dead::default()) })
+        let dead = Arc::new(Dead::default());
+        let screen = Some(Screen { client: screen, dead: dead.clone() });
+        Ok(Self { _pairing: pairing, _adapter: adapter, touch, buttons, screen, dead })
     }
 
-    /// The screen as a JPEG.
+    /// The screen as a PNG.
     pub async fn screenshot(&mut self) -> Result<Vec<u8>, String> {
-        self.screen.take_screenshot(None, ImageFormat::Png).await.map_err(|e| self.lost(format!("screenshot: {e:?}")))
+        match self.screen.as_mut() {
+            Some(screen) => screen.shot().await,
+            None => Err("screenshot: one is already being taken".into()),
+        }
+    }
+
+    pub fn take_screen(&mut self) -> Option<Screen> {
+        self.screen.take()
+    }
+
+    pub fn give_screen(&mut self, screen: Screen) {
+        self.screen = Some(screen);
     }
 
     /// One touchscreen sample: down or moved when `touching`, else the lift.
@@ -112,11 +150,17 @@ impl Link {
         self.buttons.send_keyboard(usage.into(), state).await.map_err(|e| self.lost(format!("key: {e:?}")))
     }
 
-    /// A hardware button pressed and let go.
-    pub async fn button(&mut self, page: u16, usage: u16) -> Result<(), String> {
-        self.buttons.send_button(page.into(), usage.into(), ButtonState::Down).await.map_err(|e| self.lost(format!("button: {e:?}")))?;
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        self.buttons.send_button(page.into(), usage.into(), ButtonState::Up).await.map_err(|e| self.lost(format!("button: {e:?}")))
+    /// A hardware button pressed and let go, `times` in a row: two presses of Home open the app switcher.
+    pub async fn button(&mut self, page: u16, usage: u16, times: u32) -> Result<(), String> {
+        for press in 0..times.max(1) {
+            if press > 0 {
+                tokio::time::sleep(PRESS_GAP).await;
+            }
+            self.buttons.send_button(page.into(), usage.into(), ButtonState::Down).await.map_err(|e| self.lost(format!("button: {e:?}")))?;
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            self.buttons.send_button(page.into(), usage.into(), ButtonState::Up).await.map_err(|e| self.lost(format!("button: {e:?}")))?;
+        }
+        Ok(())
     }
 
     fn lost(&self, why: String) -> String {
@@ -128,6 +172,9 @@ impl Link {
 
 /// A finger reports its place this often while it moves.
 const STEP_MS: u32 = 10;
+/// Between presses of a button pressed more than once.
+const PRESS_GAP: Duration = Duration::from_millis(120);
+const SHOT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The path with the points between its points filled in. A real screen reports a moving finger many times a
 /// second, and the phone doesn't take a path of a few far-apart points for a swipe.

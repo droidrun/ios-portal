@@ -32,9 +32,10 @@ final class RunnerHandsTests: XCTestCase {
         return await withCheckedContinuation { c in hands.key(chord) { c.resume(returning: $0) } }
     }
 
-    private func drag(_ x1: Float, _ y1: Float, _ x2: Float, _ y2: Float) async -> Outcome {
+    private func drag(_ x1: Float, _ y1: Float, _ x2: Float, _ y2: Float, pauseMs: Int64 = 0) async -> Outcome {
         hands.touchDown(x1, y1) { _ in }
         hands.touchMove(x2, y2) { _ in }
+        if pauseMs > 0 { hands.touchPaused(pauseMs) }
         return await withCheckedContinuation { c in hands.touchUp { c.resume(returning: $0) } }
     }
 
@@ -77,6 +78,17 @@ final class RunnerHandsTests: XCTestCase {
     func testADragUpFromTheBottomEdgeGoesHome() async {
         let outcome = await drag(220, 948, 220, 500)
         XCTAssertEqual(outcome, .done)
+        XCTAssertEqual(fake.calls, ["system home"])
+    }
+
+    func testADragUpFromTheBottomEdgeWithAPauseOpensTheAppSwitcher() async {
+        fake.own = [.home, .recents]
+        _ = await drag(220, 950, 220, 650, pauseMs: 1000)
+        XCTAssertEqual(fake.calls, ["system recents"])
+    }
+
+    func testAShortWaitIsNotAPause() async {
+        _ = await drag(220, 950, 220, 650, pauseMs: 300)
         XCTAssertEqual(fake.calls, ["system home"])
     }
 

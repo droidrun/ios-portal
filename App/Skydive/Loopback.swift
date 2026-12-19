@@ -21,7 +21,16 @@ enum Loopback {
         do {
             try await manager.saveToPreferences()
             try await manager.loadFromPreferences()
-            if manager.connection.status != .connected { try manager.connection.startVPNTunnel() }
+            // A tunnel left up by a run of the app that was killed may carry nothing any more: start a new one.
+            if manager.connection.status != .disconnected && manager.connection.status != .invalid {
+                manager.connection.stopVPNTunnel()
+                var waits = 0
+                while manager.connection.status != .disconnected && waits < 30 {
+                    try await Task.sleep(nanoseconds: 100_000_000)
+                    waits += 1
+                }
+            }
+            try manager.connection.startVPNTunnel()
         } catch {
             throw Failure(errorDescription: "Skydive's on-phone VPN couldn't start: \(error.localizedDescription)")
         }

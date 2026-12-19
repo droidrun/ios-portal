@@ -1,6 +1,6 @@
 //! Development check from a Mac: connects to a phone over the network with a RemotePairing file and runs steps.
 //! usage: skydive-probe <ip> <pairing file> [steps...]
-//! Steps: home | sleep:<ms> | tap:<x>,<y> | swipe:<x1>,<y1>,<x2>,<y2> | press:<hex usage> | down:<hex> | up:<hex>
+//! Steps: home | switcher | sleep:<ms> | tap:<x>,<y> | swipe:<x1>,<y1>,<x2>,<y2> | press:<hex usage> | down:<hex> | up:<hex>
 //!        | stroke:<x>,<y>,<ms>,<x>,<y>,<ms>... | button:<hex page>,<hex usage> | shot:<file.png> | shots:<count>
 //! Coordinates are 0-65535.
 
@@ -28,7 +28,8 @@ async fn main() {
         let hex = matches!(name, "down" | "up" | "press" | "button");
         let n: Vec<u32> = rest.split(',').filter_map(|v| if hex { u32::from_str_radix(v, 16).ok() } else { v.parse().ok() }).collect();
         let result = match (name, n.as_slice()) {
-            ("home", _) => link.button(0x0C, 0x40).await,
+            ("home", _) => link.button(0x0C, 0x40, 1).await,
+            ("switcher", _) => link.button(0x0C, 0x40, 2).await,
             ("sleep", [ms]) => {
                 tokio::time::sleep(Duration::from_millis(*ms as u64)).await;
                 Ok(())
@@ -42,7 +43,7 @@ async fn main() {
                 let points: Vec<(u16, u16, u32)> = points.chunks(3).map(|p| (p[0] as u16, p[1] as u16, p[2])).collect();
                 link.stroke(&points).await
             }
-            ("button", [page, usage]) => link.button(*page as u16, *usage as u16).await,
+            ("button", [page, usage]) => link.button(*page as u16, *usage as u16, 1).await,
             ("down", [u]) => link.key(*u as u16, true).await,
             ("up", [u]) => link.key(*u as u16, false).await,
             ("press", [u]) => {

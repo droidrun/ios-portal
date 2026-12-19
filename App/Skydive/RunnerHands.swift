@@ -12,7 +12,7 @@ final class RunnerHands: SkydiveDevice {
 
     private var turn = 0
     /// A press can't stay down between runner calls: it is recorded and played back whole on release.
-    private var held: (startNs: Int64, points: [[Double]])?
+    private var held: (startNs: Int64, points: [[Double]], pausedMs: Int64)?
 
     init(client: ScreenControl, width: Double, height: Double) {
         self.client = client
@@ -41,14 +41,18 @@ final class RunnerHands: SkydiveDevice {
     }
 
     func touchDown(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void) {
-        held = (uptimeNs(), [[Double(x), Double(y), 0]])
+        held = (uptimeNs(), [[Double(x), Double(y), 0]], 0)
         done(.done)
     }
 
     func touchMove(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void) {
         guard let h = held else { return done(.refused) }
-        held = (h.startNs, h.points + [[Double(x), Double(y), seconds(since: h.startNs)]])
+        held = (h.startNs, h.points + [[Double(x), Double(y), seconds(since: h.startNs)]], h.pausedMs)
         done(.done)
+    }
+
+    func touchPaused(_ ms: Int64) {
+        held?.pausedMs += ms
     }
 
     func touchUp(done: @escaping (Outcome) -> Void) {
@@ -56,7 +60,7 @@ final class RunnerHands: SkydiveDevice {
         held = nil
         // A drag from a screen edge is a system gesture, which a replayed press doesn't always set off.
         if let action = SystemAction.from(dragFrom: CGPoint(x: first[0], y: first[1]), to: CGPoint(x: last[0], y: last[1]),
-                                          width: Double(width), height: Double(height)) {
+                                          paused: h.pausedMs >= Self.pauseMs, width: Double(width), height: Double(height)) {
             return perform(action, done)
         }
         let end = max(seconds(since: h.startNs), last[2] + 0.05)
@@ -126,6 +130,8 @@ final class RunnerHands: SkydiveDevice {
     /// Keys a plain keystroke types as text, which works with the on-screen keyboard too.
     private static let plainKeys = ["enter": "\n", "backspace": "\u{8}", "tab": "\t", "space": " "]
     private static let slop = 8.0
+    /// A wait this long with the finger down is a pause on purpose. Waits for the next picture don't count.
+    private static let pauseMs: Int64 = 400
 
     private func seconds(since startNs: Int64) -> Double { Double(uptimeNs() - startNs) / 1e9 }
 

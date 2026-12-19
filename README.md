@@ -104,8 +104,8 @@ what it asks for into the phone's action:
 
 | ChatGPT asks for | The phone does |
 |---|---|
-| Cmd+H, Cmd+Q, Cmd+M, the Home key, or a long drag up from the bottom edge | Home screen |
-| Cmd+Tab, Ctrl+Up, or a short drag up from the bottom edge | App switcher |
+| Cmd+H, Cmd+Q, Cmd+M, the Home key, or a drag up from the bottom edge | Home screen |
+| Cmd+Tab, Ctrl+Up, or a drag up from the bottom edge that pauses before letting go | App switcher |
 | Cmd+[, or a drag in from the left edge | Back |
 | Cmd+Space | Search |
 | A drag down from the top edge | Notification Center, or Control Center from the right corner |
@@ -119,7 +119,9 @@ away, as you would. Locking the phone isn't offered: it would end the session.
 - Without direct control the runner has to be started from a Mac each time. There is no App Store build.
 - While the runner runs, iOS shows "Automation Running" on screen. Apps can't hide it; it goes away when
   the runner stops (`Ctrl-C`, or hold both volume buttons on the phone).
-- No drawing on screen: iOS can't draw over other apps, so the session doesn't offer it to ChatGPT.
+- No drawing on screen: iOS can't draw over other apps, so the session doesn't offer it to ChatGPT, and
+  refuses the lines and boxes it sends anyway. Text it places on screen is read aloud instead.
+- Auto-Lock still applies. Once the phone locks, ChatGPT sees a black screen until you unlock it.
 - Portrait only. A drag is played back in one go when ChatGPT lets go.
 - Hardware-key shortcuts (Cmd+A, arrows) need a text field that takes hardware keys.
 - Keep listening counts on echo cancellation, but replies are played outside WebRTC's voice processing, so

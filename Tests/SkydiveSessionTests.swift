@@ -74,6 +74,8 @@ private final class Rig: SkydiveDevice, SkydiveLink {
         done(.done)
     }
 
+    func touchPaused(_ ms: Int64) { actions.append("paused \(ms)") }
+
     func touchCancel() {
         guard down else { return }
         down = false
@@ -244,7 +246,7 @@ final class SkydiveSessionTests: XCTestCase {
         rig.picture(11)
         rig.ready((11, #"{"type":"computer.sleep","ms":100}"#), (11, #"{"type":"computer.release"}"#))
         rig.advance(400)
-        XCTAssertEqual(rig.actions, ["down 21,21", "move 41,61", "up"])
+        XCTAssertEqual(rig.actions, ["down 21,21", "move 41,61", "paused 100", "up"])
         XCTAssertEqual(rig.results(), Array(repeating: "succeeded", count: 5))
     }
 
@@ -391,6 +393,17 @@ final class SkydiveSessionTests: XCTestCase {
         rig.ready((10, #"{"type":"computer.annotations.clear"}"#), (10, #"{"type":"computer.ink","tool":"pen","points":["1,1","2,2"]}"#))
         XCTAssertTrue(rig.actions.isEmpty)
         XCTAssertEqual(rig.results(), ["succeeded", "failed"])
+    }
+
+    func testARefusedDrawingDoesNotStopWhatFollows() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, #"{"type":"computer.rect","from":[20,90],"to":[520,420]}"#),
+                  (10, #"{"type":"computer.label","text":"Three apps are open"}"#),
+                  (10, #"{"type":"computer.line","from":[20,90],"to":[520,90]}"#))
+        XCTAssertEqual(rig.results(), ["failed", "succeeded", "failed"])
+        XCTAssertEqual(rig.replies, ["Three apps are open"])
     }
 
     func testLabelsAreReadAloud() {

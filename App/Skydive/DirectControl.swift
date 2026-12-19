@@ -25,8 +25,15 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
 
     let lostMessage = "Lost control of the screen"
     private let work = DispatchQueue(label: "com.mobilerun.skydive.direct")
+    /// Pictures take most of a second each, so they have their own queue and touches don't wait for them.
+    private let pictures = DispatchQueue(label: "com.mobilerun.skydive.direct.pictures")
     private let points: CGSize
-    private var session: OpaquePointer?
+    private let lock = NSLock()
+    private var held: OpaquePointer?
+    private var session: OpaquePointer? {
+        get { lock.withLock { held } }
+        set { lock.withLock { held = newValue } }
+    }
     private var opened = false
 
     @MainActor
@@ -52,7 +59,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     func frame() async throws -> RunnerClient.Frame {
         let asked = uptimeNs()
         var png = Data()
-        try await call { s, err, n in
+        try await call(on: pictures) { s, err, n in
             var image: UnsafeMutablePointer<UInt8>?
             var length = 0
             let code = sd_screenshot(s, &image, &length, err, n)
@@ -110,9 +117,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         case .recents:
             // Two presses of Home, as on a phone with that button: a swipe up from the bottom edge, like the
             // Mac shortcuts for it, does nothing when it comes from here.
-            try await home()
-            try await Task.sleep(nanoseconds: 120_000_000)
-            try await home()
+            try await button(HidKeys.homeButton, times: 2)
         case .volumeUp:
             try await button(HidKeys.volumeUpButton)
         case .volumeDown:
@@ -123,17 +128,19 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         return true
     }
 
-    private func button(_ usage: UInt16) async throws {
-        try await call { s, err, n in sd_button(s, HidKeys.buttonPage, usage, err, n) }
+    private func button(_ usage: UInt16, times: UInt32 = 1) async throws {
+        try await call { s, err, n in sd_button(s, HidKeys.buttonPage, usage, times, err, n) }
     }
 
     func close() {
         let session = session
         self.session = nil
-        work.async {
+        Loopback.stop()
+        work.async { [pictures] in
+            // A picture still being fetched uses the session, so it has to finish first.
+            pictures.sync {}
             if let session { sd_close(session) }
         }
-        Loopback.stop()
     }
 
     private func press(_ events: [(UInt16, Bool)]) async throws {
@@ -175,10 +182,10 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         }
     }
 
-    /// Runs one request on the work queue. The library reopens a dropped connection, so a failure is tried once more.
-    private func call(_ body: @escaping (OpaquePointer, UnsafeMutablePointer<CChar>, Int) -> Int32) async throws {
+    /// Runs one request on a queue. The library reopens a dropped connection, so a failure is tried once more.
+    private func call(on queue: DispatchQueue? = nil, _ body: @escaping (OpaquePointer, UnsafeMutablePointer<CChar>, Int) -> Int32) async throws {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-            work.async { [self] in
+            (queue ?? work).async { [self] in
                 guard let session else { return c.resume(throwing: Failure(errorDescription: lostMessage)) }
                 var err = [CChar](repeating: 0, count: 256)
                 var code = body(session, &err, err.count)

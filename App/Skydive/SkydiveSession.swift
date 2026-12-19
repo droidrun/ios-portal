@@ -13,6 +13,8 @@ protocol SkydiveDevice: AnyObject {
     func touchDown(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void)
     func touchMove(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void)
     func touchUp(done: @escaping (Outcome) -> Void)
+    /// ChatGPT asked to wait this long with the press held.
+    func touchPaused(_ ms: Int64)
     func touchCancel()
     func swipe(_ x1: Float, _ y1: Float, _ x2: Float, _ y2: Float, done: @escaping (Outcome) -> Void)
     func type(_ text: String, done: @escaping (Outcome) -> Void)
@@ -74,8 +76,10 @@ final class SkydiveSession {
     static let frameAfterInputMs: Int64 = 70
     static let resultAfterInputMs: Int64 = 130
     static let safetyBanner = "ChatGPT is double-checking this step…"
-    private static let loggedFields: Set<String> = ["x", "y", "button", "dx", "dy", "duration_ms", "ms", "gesture", "tool", "color", "size", "name"]
+    private static let loggedFields: Set<String> = ["x", "y", "button", "dx", "dy", "duration_ms", "ms", "gesture", "tool", "color", "size", "name",
+                                                    "at", "from", "to", "style"]
     private static let terminalTypes: Set<String> = ["computer.stop", "computer.hangup"]
+    private static let drawingTypes: Set<String> = ["computer.ink", "computer.line", "computer.rect"]
     private static let keyTypes: Set<String> = ["computer.press", "computer.hotkey", "computer.hold", "computer.release"]
 
     private struct Ready {
@@ -434,7 +438,10 @@ final class SkydiveSession {
                 result(r.id, status)
                 log(r, status)
                 if status != .succeeded { lastTap = nil }
-                if status == .failed && epoch == runEpoch { interrupt("failed \(r.command.str("type"))") }
+                // Nothing later depends on a drawing, so a refused one doesn't stop what follows it.
+                if status == .failed && epoch == runEpoch && !Self.drawingTypes.contains(type) {
+                    interrupt("failed \(type)")
+                }
                 pump()
             }
         }
@@ -446,7 +453,7 @@ final class SkydiveSession {
         let detail = c.keys.filter { $0 != "type" && $0 != "points" }.sorted().map { key -> String in
             let v = Json.describe(c[key])
             let shown = Self.loggedFields.contains(key) || (key == "key" && v.count > 1)
-            return shown ? "\(key)=\(v.prefix(40))" : "\(key)=<\(v.count)>"
+            return shown ? "\(key)=\(v.prefix(80))" : "\(key)=<\(v.count)>"
         }.joined(separator: " ")
         link.log("\(c.str("type")) \(detail) -> \(status.wire)")
     }
@@ -515,7 +522,7 @@ final class SkydiveSession {
             reply(text)
             done(.succeeded)
         case "computer.annotations.clear": done(.succeeded)
-        default: done(.failed) // computer.ink too: drawing isn't offered on iOS.
+        default: done(.failed) // The drawing commands too: nothing can be drawn over other apps on iOS.
         }
     }
 
@@ -820,6 +827,7 @@ final class SkydiveSession {
         guard let ms = Json.number(raw) else { return done(.failed) }
         let wait = Int64(ms)
         if wait < 0 || wait >= Self.holdLimitMs { return done(.failed) }
+        if held != nil { device.touchPaused(wait) }
         let cancel = link.after(wait) { [self] in
             guard let s = sleeping else { return }
             sleeping = nil

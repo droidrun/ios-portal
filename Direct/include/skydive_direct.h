@@ -10,11 +10,12 @@ typedef void (*SdNoteCallback)(void *ctx, const char *text);
 
 SdSession *sd_open(const char *host, const char *pairing_path, void *ctx, SdNoteCallback on_note);
 int32_t sd_connect(SdSession *s, char *err, size_t err_len);
-// A JPEG of the screen; free it with sd_free.
+// A PNG of the screen; free it with sd_free. It runs beside the other calls, from a thread of its own.
 int32_t sd_screenshot(SdSession *s, uint8_t **image, size_t *len, char *err, size_t err_len);
 void sd_free(uint8_t *image, size_t len);
 int32_t sd_touch(SdSession *s, bool touching, uint16_t x, uint16_t y, char *err, size_t err_len);
 int32_t sd_stroke(SdSession *s, const SdPoint *points, size_t count, char *err, size_t err_len);
 int32_t sd_key(SdSession *s, uint16_t usage, bool down, char *err, size_t err_len);
-int32_t sd_button(SdSession *s, uint16_t page, uint16_t usage, char *err, size_t err_len);
+// Pressed and let go, `times` in a row.
+int32_t sd_button(SdSession *s, uint16_t page, uint16_t usage, uint32_t times, char *err, size_t err_len);
 void sd_close(SdSession *s);

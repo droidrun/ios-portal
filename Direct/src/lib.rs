@@ -3,9 +3,12 @@
 
 pub mod link;
 
-use link::Link;
+use link::{Link, Screen};
+use std::collections::VecDeque;
 use std::ffi::{CStr, CString, c_char, c_void};
+use std::future::Future;
 use std::net::IpAddr;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -33,12 +36,15 @@ enum Job {
     Touch { touching: bool, x: u16, y: u16 },
     Stroke(Vec<(u16, u16, u32)>),
     Key { usage: u16, down: bool },
-    Button { page: u16, usage: u16 },
+    Button { page: u16, usage: u16, times: u32 },
 }
+
+type Reply = oneshot::Sender<Result<Vec<u8>, String>>;
+type Shot = Pin<Box<dyn Future<Output = (Screen, Result<Vec<u8>, String>)>>>;
 
 struct Request {
     job: Job,
-    reply: oneshot::Sender<Result<Vec<u8>, String>>,
+    reply: Reply,
 }
 
 pub struct SdSession {
@@ -70,17 +76,34 @@ impl SdSession {
     }
 }
 
-/// Serves requests in order over one link, and reopens the link when it drops.
+/// Serves requests in order over one link, and reopens the link when it drops. A screenshot is the exception
+/// to the order: it runs beside the requests that follow it, so a touch doesn't wait for a picture.
 async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::UnboundedReceiver<Request>) {
     let mut link: Option<Link> = None;
     let mut retry: Option<(Instant, Duration)> = None;
+    let mut shot: Option<(Shot, Reply)> = None;
+    let mut shots_waiting: VecDeque<Reply> = VecDeque::new();
     loop {
+        if shot.is_none() && !shots_waiting.is_empty() {
+            if let Some(mut screen) = link.as_mut().and_then(Link::take_screen) {
+                let reply = shots_waiting.pop_front().expect("checked above");
+                shot = Some((Box::pin(async move { let result = screen.shot().await; (screen, result) }), reply));
+            }
+        }
         let dead = link.as_ref().map(|l| l.dead.clone());
         let request = tokio::select! {
             r = rx.recv() => match r { Some(r) => r, None => break },
+            (screen, result) = async { match shot.as_mut() { Some((taking, _)) => taking.as_mut().await, None => std::future::pending().await } } => {
+                let (_, reply) = shot.take().expect("it just finished");
+                if let Some(l) = link.as_mut().filter(|l| screen.of(l)) {
+                    l.give_screen(screen);
+                }
+                let _ = reply.send(result);
+                continue;
+            }
             _ = async { match &dead { Some(d) => d.notify.notified().await, None => std::future::pending().await } } => {
                 note("connection to the phone's services dropped; reconnecting");
-                link = None;
+                drop_link(&mut link, &mut shot, &mut shots_waiting);
                 retry = Some((Instant::now(), Duration::from_secs(1)));
                 continue;
             }
@@ -94,7 +117,7 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
             }
         };
         if link.as_ref().is_some_and(|l| l.dead.is_set()) {
-            link = None;
+            drop_link(&mut link, &mut shot, &mut shots_waiting);
         }
         if link.is_none() {
             match open(host, &rp_path).await {
@@ -107,14 +130,25 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
         }
         let Some(l) = link.as_mut() else { continue };
         let result = match request.job {
-            Job::Connect => Ok(Vec::new()),
-            Job::Screenshot => l.screenshot().await,
-            Job::Touch { touching, x, y } => l.touch(touching, x, y).await.map(|_| Vec::new()),
-            Job::Stroke(points) => l.stroke(&points).await.map(|_| Vec::new()),
-            Job::Key { usage, down } => l.key(usage, down).await.map(|_| Vec::new()),
-            Job::Button { page, usage } => l.button(page, usage).await.map(|_| Vec::new()),
+            Job::Connect => Ok(()),
+            Job::Screenshot => {
+                shots_waiting.push_back(request.reply);
+                continue;
+            }
+            Job::Touch { touching, x, y } => l.touch(touching, x, y).await,
+            Job::Stroke(points) => l.stroke(&points).await,
+            Job::Key { usage, down } => l.key(usage, down).await,
+            Job::Button { page, usage, times } => l.button(page, usage, times).await,
         };
-        let _ = request.reply.send(result);
+        let _ = request.reply.send(result.map(|_| Vec::new()));
+    }
+}
+
+/// Lets go of a link, and answers the screenshots that were counting on it.
+fn drop_link(link: &mut Option<Link>, shot: &mut Option<(Shot, Reply)>, shots_waiting: &mut VecDeque<Reply>) {
+    *link = None;
+    for reply in shot.take().map(|(_, reply)| reply).into_iter().chain(shots_waiting.drain(..)) {
+        let _ = reply.send(Err("the connection to the phone's services dropped".into()));
     }
 }
 
@@ -195,7 +229,7 @@ pub unsafe extern "C" fn sd_connect(s: *mut SdSession, err: *mut c_char, err_len
     unsafe { report(s.call(Job::Connect), err, err_len) }
 }
 
-/// Takes a picture of the screen as a JPEG. On success `*image` and `*len` hold it; give it back with `sd_free`.
+/// Takes a picture of the screen as a PNG, beside the other calls: call it from a thread of its own. On success `*image` and `*len` hold it; give it back with `sd_free`.
 ///
 /// # Safety
 /// As `sd_connect`; `image` and `len` are writable.
@@ -263,14 +297,14 @@ pub unsafe extern "C" fn sd_key(s: *mut SdSession, usage: u16, down: bool, err: 
     unsafe { report(s.call(Job::Key { usage, down }), err, err_len) }
 }
 
-/// Presses and releases a hardware button (HID usage page and usage).
+/// Presses and releases a hardware button (HID usage page and usage), `times` in a row.
 ///
 /// # Safety
 /// As `sd_connect`.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn sd_button(s: *mut SdSession, page: u16, usage: u16, err: *mut c_char, err_len: usize) -> i32 {
+pub unsafe extern "C" fn sd_button(s: *mut SdSession, page: u16, usage: u16, times: u32, err: *mut c_char, err_len: usize) -> i32 {
     let Some(s) = (unsafe { s.as_ref() }) else { return -1 };
-    unsafe { report(s.call(Job::Button { page, usage }), err, err_len) }
+    unsafe { report(s.call(Job::Button { page, usage, times }), err, err_len) }
 }
 
 /// Closes the connection and frees the session. No callback runs after it returns.

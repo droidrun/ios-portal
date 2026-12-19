@@ -32,12 +32,13 @@ enum SystemAction: Equatable {
         }
     }
 
-    /// The system gesture a drag from a screen edge stands for, in screen points.
-    static func from(dragFrom start: CGPoint, to end: CGPoint, width: Double, height: Double) -> SystemAction? {
+    /// The system gesture a drag from a screen edge stands for, in screen points. `paused` says the finger
+    /// was held still on purpose before it lifted.
+    static func from(dragFrom start: CGPoint, to end: CGPoint, paused: Bool, width: Double, height: Double) -> SystemAction? {
         let dx = end.x - start.x, dy = end.y - start.y
         if start.y >= height * 0.96, -dy >= height * 0.08, abs(dx) < -dy {
-            // A long swipe up goes home; a short one stops at the app switcher.
-            return -dy >= height * 0.35 ? .home : .recents
+            // Lifting straight away goes home; pausing first stops at the app switcher.
+            return paused ? .recents : .home
         }
         if start.y <= height * 0.05, dy >= height * 0.15, abs(dx) < dy {
             return start.x > width * 0.66 ? .controls : .notifications

@@ -58,13 +58,15 @@ final class SystemActionTests: XCTestCase {
         XCTAssertNil(SkydiveSession.hotkey("lock_screen"))
     }
 
-    private func drag(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) -> SystemAction? {
-        SystemAction.from(dragFrom: CGPoint(x: x1, y: y1), to: CGPoint(x: x2, y: y2), width: 440, height: 956)
+    private func drag(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, paused: Bool = false) -> SystemAction? {
+        SystemAction.from(dragFrom: CGPoint(x: x1, y: y1), to: CGPoint(x: x2, y: y2), paused: paused, width: 440, height: 956)
     }
 
     func testDragsFromTheBottomEdge() {
         XCTAssertEqual(drag(220, 948, 220, 400), .home)
-        XCTAssertEqual(drag(220, 948, 230, 700), .recents)
+        XCTAssertEqual(drag(220, 946, 220, 693), .home)
+        XCTAssertEqual(drag(220, 948, 230, 700, paused: true), .recents)
+        XCTAssertEqual(drag(220, 948, 220, 400, paused: true), .recents)
         XCTAssertNil(drag(220, 948, 220, 930))
         XCTAssertNil(drag(220, 948, 20, 800))
         XCTAssertNil(drag(220, 880, 220, 300))
