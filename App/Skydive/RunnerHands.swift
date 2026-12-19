@@ -11,8 +11,11 @@ final class RunnerHands: SkydiveDevice {
     var onLost: () -> Void = {}
 
     private var turn = 0
-    /// A press can't stay down between runner calls: it is recorded and played back whole on release.
-    private var held: (startNs: Int64, points: [[Double]], pausedMs: Int64)?
+    /// A press. Where a finger can stay down it is `live`: on the screen now, with `points` holding where
+    /// it is. Elsewhere, and from a screen edge, it is recorded and played back whole on release.
+    private var held: (startNs: Int64, points: [[Double]], pausedMs: Int64, live: Bool)?
+    /// The last change to a live press, so the next one follows it.
+    private var lastTouch: Task<Void, Never>?
 
     init(client: ScreenControl, width: Double, height: Double) {
         self.client = client
@@ -33,7 +36,7 @@ final class RunnerHands: SkydiveDevice {
 
     func interrupted() {
         turn += 1
-        held = nil
+        touchCancel()
     }
 
     func tap(_ x: Float, _ y: Float, holdMs: Int64, done: @escaping (Outcome) -> Void) {
@@ -41,14 +44,27 @@ final class RunnerHands: SkydiveDevice {
     }
 
     func touchDown(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void) {
-        held = (uptimeNs(), [[Double(x), Double(y), 0]], 0)
-        done(.done)
+        let at = [Double(x), Double(y), 0]
+        // A drag from an edge may be a system gesture, which is only known when it ends.
+        let live = client.holdsTouches
+            && !SystemAction.startsAtEdge(CGPoint(x: at[0], y: at[1]), width: Double(width), height: Double(height))
+        held = (uptimeNs(), [at], 0, live)
+        guard live else { return done(.done) }
+        touch([at], lift: false) { [self] outcome in
+            if outcome != .done { held = nil }
+            done(outcome)
+        }
     }
 
     func touchMove(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void) {
-        guard let h = held else { return done(.refused) }
-        held = (h.startNs, h.points + [[Double(x), Double(y), seconds(since: h.startNs)]], h.pausedMs)
-        done(.done)
+        guard let h = held, let last = h.points.last else { return done(.refused) }
+        guard h.live else {
+            held = (h.startNs, h.points + [[Double(x), Double(y), seconds(since: h.startNs)]], h.pausedMs, false)
+            return done(.done)
+        }
+        let to = [Double(x), Double(y), min(max(hypot(Double(x) - last[0], Double(y) - last[1]) / Self.pointsPerSecond, 0.08), 0.4)]
+        held = (h.startNs, [[to[0], to[1], 0]], h.pausedMs, true)
+        touch([[last[0], last[1], 0], to], lift: false, done)
     }
 
     func touchPaused(_ ms: Int64) {
@@ -58,6 +74,7 @@ final class RunnerHands: SkydiveDevice {
     func touchUp(done: @escaping (Outcome) -> Void) {
         guard let h = held, let first = h.points.first, let last = h.points.last else { return done(.refused) }
         held = nil
+        if h.live { return touch([last], lift: true, done) }
         // A drag from a screen edge is a system gesture, which a replayed press doesn't always set off.
         if let action = SystemAction.from(dragFrom: CGPoint(x: first[0], y: first[1]), to: CGPoint(x: last[0], y: last[1]),
                                           paused: h.pausedMs >= Self.pauseMs, width: Double(width), height: Double(height)) {
@@ -67,7 +84,10 @@ final class RunnerHands: SkydiveDevice {
         run(done) { try await $0.path(h.points + [[last[0], last[1], end]]) }
     }
 
-    func touchCancel() { held = nil }
+    func touchCancel() {
+        if let h = held, h.live, let last = h.points.last { touch([last], lift: true) { _ in } }
+        held = nil
+    }
 
     /// A swipe that stops before lifting, so content moves by the distance instead of flinging.
     func swipe(_ x1: Float, _ y1: Float, _ x2: Float, _ y2: Float, done: @escaping (Outcome) -> Void) {
@@ -96,7 +116,8 @@ final class RunnerHands: SkydiveDevice {
     }
 
     func type(_ text: String, done: @escaping (Outcome) -> Void) {
-        run(done) { try await $0.type(text) }
+        let pasted = client.pastes(text)
+        run({ done($0 == .done && pasted ? .pasted : $0) }) { try await $0.type(text) }
     }
 
     func key(_ chord: KeyChord, done: @escaping (Outcome) -> Void) {
@@ -130,10 +151,30 @@ final class RunnerHands: SkydiveDevice {
     /// Keys a plain keystroke types as text, which works with the on-screen keyboard too.
     private static let plainKeys = ["enter": "\n", "backspace": "\u{8}", "tab": "\t", "space": " "]
     private static let slop = 8.0
+    /// How fast a finger that is down moves to where it is sent next.
+    private static let pointsPerSecond = 1200.0
     /// A wait this long with the finger down is a pause on purpose. Waits for the next picture don't count.
     private static let pauseMs: Int64 = 400
 
     private func seconds(since startNs: Int64) -> Double { Double(uptimeNs() - startNs) / 1e9 }
+
+    /// One change to a live press, after the one before it: a lift must never overtake its press.
+    private func touch(_ points: [[Double]], lift: Bool, _ done: @escaping (Outcome) -> Void) {
+        let before = lastTouch
+        let client = client
+        lastTouch = Task { @MainActor in
+            await before?.value
+            do {
+                try await client.touch(points, lift: lift)
+                done(.done)
+            } catch RunnerClient.Failure.rejected {
+                done(.invalid)
+            } catch {
+                done(.refused)
+                if !(error is CancellationError) { onLost() }
+            }
+        }
+    }
 
     private func run(_ done: @escaping (Outcome) -> Void, _ work: @escaping @MainActor (ScreenControl) async throws -> Void) {
         let client = client

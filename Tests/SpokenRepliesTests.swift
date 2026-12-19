@@ -14,6 +14,16 @@ final class SpokenRepliesTests: XCTestCase {
         XCTAssertNil(r.next())
     }
 
+    func testAReplyWrittenAgainWithAWordChangedIsSaidOnce() {
+        let r = SpokenReplies()
+        XCTAssertTrue(r.offer("The home screen shows a grid of apps, including Weather, Files and WhatsApp. The dock has Phone, Safari, Messages and Music.", nowNs: 0))
+        XCTAssertFalse(r.offer("The home screen shows a grid of apps including Weather, Files and WhatsApp. The dock contains Phone, Safari, Messages and Music.", nowNs: 1 * s))
+        // A different answer is said, and so is a short one that differs by a word.
+        XCTAssertTrue(r.offer("Settings is open on the General page, and the list shows About, Software Update and Storage.", nowNs: 2 * s))
+        XCTAssertTrue(r.offer("Yes, it is on.", nowNs: 3 * s))
+        XCTAssertTrue(r.offer("No, it is off.", nowNs: 4 * s))
+    }
+
     func testSaysTheSameWordsAgainAfterAWhile() {
         let r = SpokenReplies(repeatNs: 10 * s)
         XCTAssertTrue(r.offer("Done", nowNs: 0))

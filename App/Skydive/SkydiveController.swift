@@ -48,7 +48,17 @@ final class SkydiveController: ObservableObject {
         }
     }
 
+    /// Shows each reply in the Dynamic Island as well as reading it aloud. On unless the user turned it off.
+    @Published var islandReplies: Bool {
+        didSet {
+            UserDefaults.standard.set(islandReplies, forKey: "islandReplies")
+            guard running else { return }
+            if islandReplies { island.start() } else { island.end() }
+        }
+    }
+
     private let account = ChatGptAccount.shared
+    private let island = ReplyIsland()
     private var signInTask: Task<Void, Never>?
     private var connectTask: Task<Void, Never>?
     private var captureTask: Task<Void, Never>?
@@ -69,6 +79,8 @@ final class SkydiveController: ObservableObject {
         let saved = UserDefaults.standard.string(forKey: "effort") ?? "low"
         effort = Self.efforts.contains(saved) ? saved : "low"
         keepListening = UserDefaults.standard.object(forKey: "keepListening") as? Bool ?? true
+        islandReplies = UserDefaults.standard.object(forKey: "islandReplies") as? Bool ?? true
+        ReplyIsland.endLeftovers()
         RunnerClient.adoptLaunchEnvironment()
         refreshAccount()
         #if !targetEnvironment(simulator)
@@ -138,6 +150,7 @@ final class SkydiveController: ObservableObject {
     func talk() {
         guard !running else { return }
         phase = .connecting
+        if islandReplies { island.start() }
         label = nil
         muted = false
         connectTask = Task { await connect() }
@@ -259,6 +272,7 @@ final class SkydiveController: ObservableObject {
         session = nil
         voice?.close()
         voice = nil
+        island.end()
         speaking = false
         micMark = nil
         peer?.close()
@@ -340,7 +354,9 @@ extension SkydiveController: SkydiveLink {
 
     func wantFrame() { nudge.poke() }
 
-    func reply(_ text: String) { voice?.say(text) }
+    func reply(_ text: String) {
+        if voice?.say(text) == true { island.show(text) }
+    }
 
     func answering(typed: Bool) {
         // With the microphone paused the user can't speak over a reply, so a quiet spell means nothing.

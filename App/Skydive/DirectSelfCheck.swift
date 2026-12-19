@@ -63,17 +63,26 @@ enum DirectSelfCheck {
         let w = size.width, h = size.height
         _ = await step("swipe down") { try await control.path([[w / 2, h * 0.4, 0], [w / 2, h * 0.55, 0.15], [w / 2, h * 0.65, 0.3]]) }
         try? await Task.sleep(nanoseconds: 1_500_000_000)
-        _ = await step("type") { try await control.type("Calc 1+2?") }
+        _ = await step("type") { try await control.type("Calc 11+22?") }
         try? await Task.sleep(nanoseconds: 1_000_000_000)
         await shot(3)
-        _ = await step("clear") { try await control.type(String(repeating: "\u{8}", count: 9)) }
+        // One more than was typed: in Search the first Backspace only drops the suggested completion.
+        _ = await step("clear") { try await control.type(String(repeating: "\u{8}", count: 12)) }
         try? await Task.sleep(nanoseconds: 700_000_000)
         await shot(4)
         let accented = "Café über “ñ” €5…"
         _ = await step("accents") { try await control.type(accented) }
         try? await Task.sleep(nanoseconds: 1_000_000_000)
         await shot(7)
-        _ = await step("clear the accents") { try await control.type(String(repeating: "\u{8}", count: accented.count)) }
+        _ = await step("clear the accents") { try await control.type(String(repeating: "\u{8}", count: accented.count + 1)) }
+        // A key's other letters show only while the finger stays down on it.
+        let key: [Double] = [w * 0.35, h * 0.7155, 0]
+        _ = await step("hold a key") { try await control.touch([key], lift: false) }
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        await shot(8)
+        _ = await step("let go of the key") { try await control.touch([key], lift: true) }
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        _ = await step("clear the key") { try await control.type("\u{8}") }
         note("mic in the background: \(mic.take())")
         _ = await step("home again") { try await control.home() }
         try? await Task.sleep(nanoseconds: 1_000_000_000)

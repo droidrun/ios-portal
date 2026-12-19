@@ -1,7 +1,7 @@
 //! Development check from a Mac: connects to a phone over the network with a RemotePairing file and runs steps.
 //! usage: skydive-probe <ip> <pairing file> [steps...]
-//! Steps: services | home | switcher | sleep:<ms> | tap:<x>,<y> | swipe:<x1>,<y1>,<x2>,<y2>
-//!        | lift:<x>,<y> (a report with no finger down) | stroke:<x>,<y>,<ms>,<x>,<y>,<ms>...
+//! Steps: services | copy:<text> | home | switcher | sleep:<ms> | tap:<x>,<y> | swipe:<x1>,<y1>,<x2>,<y2>
+//!        | touch:<x>,<y> (finger down or moved, left down) | lift:<x>,<y> (finger up) | stroke:<x>,<y>,<ms>,<x>,<y>,<ms>...
 //!        | press:<hex usage> | down:<hex> | up:<hex> | button:<hex page>,<hex usage>
 //!        | shot:<file.png> | shots:<count>
 //! Coordinates are 0-65535.
@@ -36,12 +36,14 @@ async fn main() {
                 }
                 Ok(())
             }
+            ("copy", _) => link.copy(rest).await,
             ("home", _) => link.button(0x0C, 0x40, 1).await,
             ("switcher", _) => link.button(0x0C, 0x40, 2).await,
             ("sleep", [ms]) => {
                 tokio::time::sleep(Duration::from_millis(*ms as u64)).await;
                 Ok(())
             }
+            ("touch", [x, y]) => link.touch(true, *x as u16, *y as u16).await,
             ("lift", [x, y]) => link.touch(false, *x as u16, *y as u16).await,
             ("tap", [x, y]) => link.stroke(&[(*x as u16, *y as u16, 0), (*x as u16, *y as u16, 60)]).await,
             ("swipe", [x1, y1, x2, y2]) => {
@@ -60,10 +62,18 @@ async fn main() {
                 tokio::time::sleep(Duration::from_millis(20)).await;
                 down.and(link.key(*u as u16, false).await)
             }
-            ("shot", _) => match link.screenshot().await {
-                Ok(jpeg) => std::fs::write(rest, jpeg).map_err(|e| e.to_string()),
-                Err(e) => Err(e),
-            },
+            ("shot", _) => {
+                // The phone takes one screenshot at a time, and a running session takes them all the time.
+                let mut shot = link.screenshot().await;
+                for _ in 0..40 {
+                    if !matches!(&shot, Err(e) if e.contains("already in progress")) {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(60)).await;
+                    shot = link.screenshot().await;
+                }
+                shot.and_then(|png| std::fs::write(rest, png).map_err(|e| e.to_string()))
+            }
             ("shots", [count]) => {
                 let t = Instant::now();
                 let mut bytes = 0;

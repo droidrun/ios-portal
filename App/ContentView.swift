@@ -167,6 +167,13 @@ struct OptionsSheet: View {
                 } footer: {
                     Text("Keep listening lets you interrupt ChatGPT. If ChatGPT starts answering its own voice, pause the microphone instead: it then hears nothing until a reply ends.")
                 }
+                if ReplyIsland.available {
+                    Section {
+                        Toggle("Show replies in the Dynamic Island", isOn: $skydive.islandReplies)
+                    } footer: {
+                        Text("Each reply opens the Dynamic Island for a few seconds while it is read aloud.")
+                    }
+                }
                 if skydive.signedIn {
                     Section {
                         Button("Sign out", role: .destructive) {

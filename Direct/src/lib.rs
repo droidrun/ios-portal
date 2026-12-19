@@ -35,8 +35,10 @@ enum Job {
     Screenshot,
     Touch { touching: bool, x: u16, y: u16 },
     Stroke(Vec<(u16, u16, u32)>),
+    Drag(Vec<(u16, u16, u32)>),
     Key { usage: u16, down: bool },
     Button { page: u16, usage: u16, times: u32 },
+    Copy(String),
 }
 
 type Reply = oneshot::Sender<Result<Vec<u8>, String>>;
@@ -137,8 +139,10 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
             }
             Job::Touch { touching, x, y } => l.touch(touching, x, y).await,
             Job::Stroke(points) => l.stroke(&points).await,
+            Job::Drag(points) => l.drag(&points).await,
             Job::Key { usage, down } => l.key(usage, down).await,
             Job::Button { page, usage, times } => l.button(page, usage, times).await,
+            Job::Copy(text) => l.copy(&text).await,
         };
         let _ = request.reply.send(result.map(|_| Vec::new()));
     }
@@ -287,6 +291,21 @@ pub unsafe extern "C" fn sd_stroke(s: *mut SdSession, points: *const SdPoint, co
     unsafe { report(s.call(Job::Stroke(points)), err, err_len) }
 }
 
+/// A stroke that doesn't lift: down at the first point, or moved there if the finger is down, and through the
+/// others at their times. `sd_touch` with `touching` false lifts it.
+///
+/// # Safety
+/// As `sd_connect`; `points` holds `count` points.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sd_drag(s: *mut SdSession, points: *const SdPoint, count: usize, err: *mut c_char, err_len: usize) -> i32 {
+    let Some(s) = (unsafe { s.as_ref() }) else { return -1 };
+    if points.is_null() || count == 0 {
+        return unsafe { report::<()>(Err("no points".into()), err, err_len) };
+    }
+    let points = unsafe { std::slice::from_raw_parts(points, count) }.iter().map(|p| (p.x, p.y, p.at_ms)).collect();
+    unsafe { report(s.call(Job::Drag(points)), err, err_len) }
+}
+
 /// A key on the HID keyboard page going down or up.
 ///
 /// # Safety
@@ -305,6 +324,17 @@ pub unsafe extern "C" fn sd_key(s: *mut SdSession, usage: u16, down: bool, err: 
 pub unsafe extern "C" fn sd_button(s: *mut SdSession, page: u16, usage: u16, times: u32, err: *mut c_char, err_len: usize) -> i32 {
     let Some(s) = (unsafe { s.as_ref() }) else { return -1 };
     unsafe { report(s.call(Job::Button { page, usage, times }), err, err_len) }
+}
+
+/// Puts `text` (UTF-8, NUL-terminated) on the phone's clipboard in place of what was there.
+///
+/// # Safety
+/// `s` comes from `sd_open`; `text` is a valid C string; `err` is a buffer of `err_len` bytes or null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sd_copy(s: *mut SdSession, text: *const c_char, err: *mut c_char, err_len: usize) -> i32 {
+    let Some(s) = (unsafe { s.as_ref() }) else { return -1 };
+    let Some(text) = (unsafe { cstr(text) }) else { return -1 };
+    unsafe { report(s.call(Job::Copy(text.to_owned())), err, err_len) }
 }
 
 /// Closes the connection and frees the session. No callback runs after it returns.

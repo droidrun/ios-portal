@@ -9,7 +9,15 @@ protocol ScreenControl: AnyObject, Sendable {
     func frame() async throws -> RunnerClient.Frame
     /// One touch: down at the first point, through the rest, up at the last. Points are [x, y, seconds].
     func path(_ points: [[Double]]) async throws
+    /// Whether a finger can stay down between calls. Without that a press is recorded and played back
+    /// whole when it is released, so what a long press brings up never shows while it is held.
+    var holdsTouches: Bool { get }
+    /// Puts the finger down at the first point, or moves it there if it is down, takes it through the
+    /// rest, and leaves it down unless `lift`.
+    func touch(_ points: [[Double]], lift: Bool) async throws
     func type(_ text: String) async throws
+    /// Whether `type` enters this text from the clipboard, where iOS may ask the user first, not with keys.
+    func pastes(_ text: String) -> Bool
     func key(_ name: String, modifiers: [String]) async throws
     func home() async throws
     /// Does a system action its own way. False when it has none, which leaves the action to an edge swipe.
@@ -20,6 +28,9 @@ protocol ScreenControl: AnyObject, Sendable {
 }
 
 extension ScreenControl {
+    var holdsTouches: Bool { false }
+    func touch(_ points: [[Double]], lift: Bool) async throws { throw RunnerClient.Failure.rejected("Not available here") }
+    func pastes(_ text: String) -> Bool { false }
     func stayAwake() async throws {}
 }
 

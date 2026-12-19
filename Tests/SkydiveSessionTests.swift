@@ -23,6 +23,7 @@ private final class Rig: SkydiveDevice, SkydiveLink {
     var activations = 0
     var endedWith: (String?, Bool)?
     var controllable = true
+    var pastes = false
     var interrupts = 0
     var logs: [String] = []
     var frames = 0
@@ -89,7 +90,7 @@ private final class Rig: SkydiveDevice, SkydiveLink {
 
     func type(_ text: String, done: @escaping (Outcome) -> Void) {
         actions.append("type \(text)")
-        done(.done)
+        done(pastes ? .pasted : .done)
     }
 
     func key(_ chord: KeyChord, done: @escaping (Outcome) -> Void) {
@@ -386,6 +387,19 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertEqual(rig.results(), ["succeeded", "succeeded"])
     }
 
+    func testEnterAfterAPasteWaitsForANewPicture() {
+        let rig = Rig()
+        rig.pastes = true
+        rig.start()
+        rig.picture(10)
+        rig.advance(5)
+        rig.ready((10, #"{"type":"computer.text","text":"привет"}"#), (10, #"{"type":"computer.press","key":"return"}"#))
+        rig.advance(200)
+        // iOS may be asking whether to allow the paste, and Enter would answer that.
+        XCTAssertEqual(rig.actions, ["type привет"])
+        XCTAssertEqual(rig.results(), ["succeeded", "skipped"])
+    }
+
     func testInkIsRefusedBecauseDrawingIsNotOffered() {
         let rig = Rig()
         rig.start()
@@ -404,6 +418,17 @@ final class SkydiveSessionTests: XCTestCase {
                   (10, #"{"type":"computer.line","from":[20,90],"to":[520,90]}"#))
         XCTAssertEqual(rig.results(), ["failed", "succeeded", "failed"])
         XCTAssertEqual(rig.replies, ["Three apps are open"])
+    }
+
+    func testADrawingOfAKindNotSeenBeforeDoesNotStopWhatFollows() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, ##"{"type":"computer.fill","from":[20,900],"to":[520,1000],"style":{"fill":"#ffffffee"}}"##),
+                  (10, #"{"type":"computer.oval","at":[100,100],"style":{"stroke":"red"}}"#),
+                  (10, #"{"type":"computer.label","text":"The dock has four apps","style":{"color":"black"}}"#))
+        XCTAssertEqual(rig.results(), ["failed", "failed", "succeeded"])
+        XCTAssertEqual(rig.replies, ["The dock has four apps"])
     }
 
     func testClearingDrawingsSucceedsWithNothingDrawn() {

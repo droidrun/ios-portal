@@ -24,10 +24,13 @@ final class SkydiveVoice {
         loop = Task { await run() }
     }
 
-    func say(_ text: String) {
-        guard !closed, replies.offer(text, nowNs: uptimeNs()) else { return }
+    /// Whether the reply will be said: one that was just said is not said again.
+    @discardableResult
+    func say(_ text: String) -> Bool {
+        guard !closed, replies.offer(text, nowNs: uptimeNs()) else { return false }
         wake?.resume()
         wake = nil
+        return true
     }
 
     /// ChatGPT moved on to a new request: stop the reply being read and drop the ones waiting.

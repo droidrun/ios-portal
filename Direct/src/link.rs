@@ -6,7 +6,7 @@
 use idevice::{
     ReadWrite, RsdService,
     core_device::{
-        ImageFormat, ScreenCaptureServiceClient,
+        GENERAL_PASTEBOARD, ImageFormat, PasteboardServiceClient, ScreenCaptureServiceClient,
         hid::{ButtonState, IndigoHidClient, TOUCHSCREEN_STATE_CONTACT, TOUCHSCREEN_STATE_RELEASE, UniversalHidServiceClient},
     },
     remote_pairing::{RemotePairingClient, RpPairingFile, RpPairingSocket, connect_tls_psk_tunnel_native},
@@ -45,11 +45,13 @@ impl Dead {
 
 pub struct Link {
     _pairing: RemotePairingClient<RpPairingSocket<TcpStream>>,
-    _adapter: AdapterHandle,
+    adapter: AdapterHandle,
     handshake: RsdHandshake,
     touch: UniversalHidServiceClient<Box<dyn ReadWrite>>,
     buttons: IndigoHidClient<Box<dyn ReadWrite>>,
     screen: Option<Screen>,
+    /// Opened the first time text is copied.
+    clipboard: Option<PasteboardServiceClient<Box<dyn ReadWrite>>>,
     pub dead: Arc<Dead>,
 }
 
@@ -109,7 +111,7 @@ impl Link {
             .map_err(|e| format!("screenshot service: {e:?}"))?;
         let dead = Arc::new(Dead::default());
         let screen = Some(Screen { client: screen, dead: dead.clone() });
-        Ok(Self { _pairing: pairing, _adapter: adapter, handshake, touch, buttons, screen, dead })
+        Ok(Self { _pairing: pairing, adapter, handshake, touch, buttons, screen, clipboard: None, dead })
     }
 
     /// The screen as a PNG.
@@ -134,14 +136,21 @@ impl Link {
         self.touch.send_touchscreen(state, x, y, None).await.map_err(|e| self.lost(format!("touch: {e:?}")))
     }
 
-    /// A finger put down at the first point, moved through the rest on time, and lifted at the last.
-    pub async fn stroke(&mut self, points: &[(u16, u16, u32)]) -> Result<(), String> {
-        let Some(&last) = points.last() else { return Ok(()) };
+    /// A finger put down at the first point, or moved there if it is down, and moved through the rest on
+    /// time. It stays down, so what a long press brings up shows while it is held.
+    pub async fn drag(&mut self, points: &[(u16, u16, u32)]) -> Result<(), String> {
         let start = Instant::now();
         for (x, y, at_ms) in filled(points) {
             tokio::time::sleep_until(start + Duration::from_millis(at_ms.into())).await;
             self.touch.send_touchscreen(TOUCHSCREEN_STATE_CONTACT, x, y, None).await.map_err(|e| self.lost(format!("touch: {e:?}")))?;
         }
+        Ok(())
+    }
+
+    /// A finger put down at the first point, moved through the rest on time, and lifted at the last.
+    pub async fn stroke(&mut self, points: &[(u16, u16, u32)]) -> Result<(), String> {
+        let Some(&last) = points.last() else { return Ok(()) };
+        self.drag(points).await?;
         self.touch.send_touchscreen(TOUCHSCREEN_STATE_RELEASE, last.0, last.1, None).await.map_err(|e| self.lost(format!("touch: {e:?}")))
     }
 
@@ -164,6 +173,28 @@ impl Link {
         Ok(())
     }
 
+    /// Puts `text` on the phone's clipboard in place of what was there. Cmd+V then enters it, which is how text
+    /// gets typed that a US keyboard has no keys for.
+    pub async fn copy(&mut self, text: &str) -> Result<(), String> {
+        let result = tokio::time::timeout(COPY_TIMEOUT, async {
+            if self.clipboard.is_none() {
+                let client = PasteboardServiceClient::connect_rsd(&mut self.adapter, &mut self.handshake)
+                    .await
+                    .map_err(|e| format!("clipboard service: {e:?}"))?;
+                self.clipboard = Some(client);
+            }
+            let Some(clipboard) = self.clipboard.as_mut() else { return Err("clipboard service: not open".into()) };
+            clipboard.set_text(text, GENERAL_PASTEBOARD).await.map_err(|e| format!("copy: {e:?}"))
+        })
+        .await
+        .unwrap_or_else(|_| Err("copy: timed out".into()));
+        // The rest of the link works without the clipboard, so only that is opened again.
+        if result.is_err() {
+            self.clipboard = None;
+        }
+        result
+    }
+
     /// The names of the services the phone offers.
     pub fn services(&self) -> Vec<String> {
         let mut names: Vec<String> = self.handshake.services.keys().cloned().collect();
@@ -182,6 +213,7 @@ const STEP_MS: u32 = 10;
 /// Between presses of a button pressed more than once.
 const PRESS_GAP: Duration = Duration::from_millis(120);
 const SHOT_TIMEOUT: Duration = Duration::from_secs(10);
+const COPY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The path with the points between its points filled in. A real screen reports a moving finger many times a
 /// second, and the phone doesn't take a path of a few far-apart points for a swipe.

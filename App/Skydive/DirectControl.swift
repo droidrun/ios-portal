@@ -35,6 +35,8 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         set { lock.withLock { held = newValue } }
     }
     private var opened = false
+    /// Where a finger left down by `touch` is. Only read and set on `work`.
+    private var finger: (x: UInt16, y: UInt16)?
 
     @MainActor
     init() {
@@ -77,25 +79,56 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     }
 
     func path(_ points: [[Double]]) async throws {
+        let stroke = try stroke(points)
+        try await call { [self] s, err, n in
+            finger = nil
+            return stroke.withUnsafeBufferPointer { sd_stroke(s, $0.baseAddress, $0.count, err, n) }
+        }
+    }
+
+    let holdsTouches = true
+
+    func touch(_ points: [[Double]], lift: Bool) async throws {
+        let stroke = try stroke(points)
+        let last = stroke[stroke.count - 1]
+        try await call { [self] s, err, n in
+            var code = stroke.withUnsafeBufferPointer { sd_drag(s, $0.baseAddress, $0.count, err, n) }
+            if code == 0, lift { code = sd_touch(s, false, last.x, last.y, err, n) }
+            if code == 0 { finger = lift ? nil : (last.x, last.y) }
+            return code
+        }
+    }
+
+    private func stroke(_ points: [[Double]]) throws -> [SdPoint] {
         let stroke = points.compactMap { p -> SdPoint? in
             guard p.count >= 3 else { return nil }
             return SdPoint(x: unit(p[0], self.points.width), y: unit(p[1], self.points.height), at_ms: UInt32(max(0, p[2]) * 1000))
         }
-        guard !stroke.isEmpty else { throw RunnerClient.Failure.rejected("No points") }
-        try await call { s, err, n in stroke.withUnsafeBufferPointer { sd_stroke(s, $0.baseAddress, $0.count, err, n) } }
+        if stroke.isEmpty { throw RunnerClient.Failure.rejected("No points") }
+        return stroke
     }
+
+    func pastes(_ text: String) -> Bool { HidKeys.strokes(text) == nil }
 
     func type(_ text: String) async throws {
         // Keys are pressed as on a US hardware keyboard, which has none for other scripts or emoji.
-        guard let strokes = HidKeys.strokes(text) else {
-            throw RunnerClient.Failure.rejected("Direct control types as a US keyboard, which has no keys for some of this text")
-        }
+        guard let strokes = HidKeys.strokes(text) else { return try await paste(text) }
         var events: [(UInt16, Bool)] = []
         for s in strokes {
             let held = (s.option ? [HidKeys.leftAlt] : []) + (s.shift ? [HidKeys.leftShift] : [])
             events += held.map { ($0, true) } + [(s.usage, true), (s.usage, false)] + held.reversed().map { ($0, false) }
         }
         try await press(events)
+    }
+
+    /// Puts `text` on the clipboard, in place of what the user had copied, and presses Cmd+V. iOS may ask
+    /// whether to allow the paste; the wait lets that show before anything else is pressed.
+    private func paste(_ text: String) async throws {
+        let text = text.replacingOccurrences(of: "\u{8}", with: "")
+        try await call { s, err, n in text.withCString { sd_copy(s, $0, err, n) } }
+        try await Task.sleep(nanoseconds: 150_000_000)
+        try await key("v", modifiers: ["cmd"])
+        try await Task.sleep(nanoseconds: 600_000_000)
     }
 
     func key(_ name: String, modifiers: [String]) async throws {
@@ -129,7 +162,8 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
 
     func stayAwake() async throws {
         // A touch report with no finger down: the phone takes it for activity and no app sees a touch.
-        try await call { s, err, n in sd_touch(s, false, 32768, 32768, err, n) }
+        // It would lift a finger that is down, and that finger is activity already.
+        try await call { [self] s, err, n in finger == nil ? sd_touch(s, false, 32768, 32768, err, n) : 0 }
     }
 
     private func button(_ usage: UInt16, times: UInt32 = 1) async throws {
@@ -140,10 +174,13 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         let session = session
         self.session = nil
         Loopback.stop()
-        work.async { [pictures] in
+        work.async { [self, pictures] in
             // A picture still being fetched uses the session, so it has to finish first.
             pictures.sync {}
-            if let session { sd_close(session) }
+            guard let session else { return }
+            if let finger { _ = sd_touch(session, false, finger.x, finger.y, nil, 0) }
+            finger = nil
+            sd_close(session)
         }
     }
 

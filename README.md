@@ -43,6 +43,10 @@ interrupt. If ChatGPT answers its own voice, choose **While ChatGPT speaks → P
 options: it then hears nothing until the reply ends. A reply stops when ChatGPT answers something new: right after a typed instruction, or at its first
 words after a pause. Taps after a pause, as between moves in a game, and noise in the room never cut it.
 
+On an iPhone with a Dynamic Island each reply also opens the island for a few seconds, so you can read it
+over the app in front. Turn it off with **Show replies in the Dynamic Island** in the options. The Lock
+Screen only says that a session is running.
+
 ## Run it on an iPhone or iPad
 
 Connect the device, unlock it, and turn on Developer Mode. Then:
@@ -84,8 +88,9 @@ What to know:
 - The VPN is on only during a session, and shows the VPN icon. iOS runs one VPN at a time, so another VPN
   app is switched off while Skydive runs.
 - Typing presses keys as a US hardware keyboard would, Option combinations included: English letters,
-  digits, symbols, and accented letters such as é, ü, ñ and ç. Text in other scripts, and emoji, is
-  refused.
+  digits, symbols, and accented letters such as é, ü, ñ and ç. Text in other scripts, and emoji, goes in
+  from the clipboard instead: it replaces what you had copied, and iOS asks whether to allow the paste
+  unless the app being typed into has Paste from Other Apps set to Allow in Settings.
 - The screen comes as screenshots, one or two a second on a busy screen and up to five on a plain one, so
   ChatGPT sees changes later than with the runner. The services can stream video, but while that stream runs
   iOS silences every app's microphone, as it does for iPhone Mirroring, and it won't start the stream while a
@@ -126,7 +131,9 @@ away, as you would. Locking the phone isn't offered: it would end the session.
   runner when Auto-Lock does, ChatGPT sees a black screen until you unlock it.
 - Saying "stop talking" doesn't stop a reply that is being read: ChatGPT doesn't know its text is spoken.
   Stop the session or turn the volume down.
-- Portrait only. A drag is played back in one go when ChatGPT lets go.
+- Portrait only. With the runner a press or drag is played back in one go when ChatGPT lets go, so a menu
+  that opens on a long press shows only afterwards. With direct control the finger goes down when ChatGPT
+  presses and stays down, except for swipes from a screen edge, which are still played back at the end.
 - Hardware-key shortcuts (Cmd+A, arrows) need a text field that takes hardware keys.
 - Replies are played outside WebRTC's voice processing, so the microphone picks them up while it stays on.
   ChatGPT didn't answer its own voice in testing; pausing the microphone rules it out, but then anything

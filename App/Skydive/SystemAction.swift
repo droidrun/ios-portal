@@ -32,6 +32,11 @@ enum SystemAction: Equatable {
         }
     }
 
+    /// Whether a drag that starts here may turn out to be a system gesture, which is only known once it ends.
+    static func startsAtEdge(_ start: CGPoint, width: Double, height: Double) -> Bool {
+        start.y >= height * 0.96 || start.y <= height * 0.05 || start.x <= width * 0.04
+    }
+
     /// The system gesture a drag from a screen edge stands for, in screen points. `paused` says the finger
     /// was held still on purpose before it lifted.
     static func from(dragFrom start: CGPoint, to end: CGPoint, paused: Bool, width: Double, height: Double) -> SystemAction? {

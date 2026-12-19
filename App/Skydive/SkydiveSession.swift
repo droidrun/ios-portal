@@ -1,6 +1,10 @@
 import Foundation
 
-enum Outcome { case done, refused, invalid }
+enum Outcome {
+    case done, refused, invalid
+    /// Done from the clipboard. iOS may be asking the user to allow it, so what comes next needs a new picture.
+    case pasted
+}
 
 /// What the session needs from the phone. Completions must come back on the session's thread.
 @MainActor
@@ -79,7 +83,7 @@ final class SkydiveSession {
     private static let loggedFields: Set<String> = ["x", "y", "button", "dx", "dy", "duration_ms", "ms", "gesture", "tool", "color", "size", "name",
                                                     "at", "from", "to", "style"]
     private static let terminalTypes: Set<String> = ["computer.stop", "computer.hangup"]
-    private static let drawingTypes: Set<String> = ["computer.ink", "computer.line", "computer.rect"]
+    private static let drawingTypes: Set<String> = ["computer.ink", "computer.line", "computer.rect", "computer.fill"]
     private static let keyTypes: Set<String> = ["computer.press", "computer.hotkey", "computer.hold", "computer.release"]
 
     private struct Ready {
@@ -439,12 +443,18 @@ final class SkydiveSession {
                 log(r, status)
                 if status != .succeeded { lastTap = nil }
                 // Nothing later depends on a drawing, so a refused one doesn't stop what follows it.
-                if status == .failed && epoch == runEpoch && !Self.drawingTypes.contains(type) {
+                if status == .failed && epoch == runEpoch && !Self.draws(r.command) {
                     interrupt("failed \(type)")
                 }
                 pump()
             }
         }
+    }
+
+    /// Whether a command only draws. ChatGPT keeps adding kinds, and all of them say how the drawing looks.
+    private static func draws(_ c: JSON) -> Bool {
+        let type = c.str("type")
+        return drawingTypes.contains(type) || (c["style"] != nil && type != "computer.label")
     }
 
     private func log(_ r: Ready, _ status: Status) {
@@ -534,7 +544,7 @@ final class SkydiveSession {
     /// After a real input, earlier pictures are out of date. Ask for a new one and hold the result back
     /// briefly, so the next picture the server sees after the result already shows the outcome.
     private func settled(_ outcome: Outcome, quick: Bool = false, then: @escaping (Status) -> Void) {
-        if outcome != .done { return then(status(outcome)) }
+        if outcome != .done && outcome != .pasted { return then(status(outcome)) }
         pictures.inputDone(link.nowNs())
         if quick { return then(.succeeded) }
         _ = link.after(Self.frameAfterInputMs) { [self] in if !closed { link.wantFrame() } }
@@ -755,7 +765,7 @@ final class SkydiveSession {
         device.type(text) { [self] outcome in
             // Keys right after typing (Enter, Tab) still act on the same field, unless the turn moved on.
             chainStamp = outcome == .done && epoch == runEpoch ? r.stamp : nil
-            settled(outcome, quick: continuesChain(r), then: done)
+            settled(outcome, quick: outcome == .done && continuesChain(r), then: done)
         }
     }
 
@@ -801,7 +811,7 @@ final class SkydiveSession {
         device.key(pressed) { [self] outcome in
             let endsChain = pressed.primary && ["c", "x", "v", "z", "y"].contains(pressed.key)
             chainStamp = outcome == .done && !endsChain && epoch == runEpoch ? r.stamp : nil
-            settled(outcome, quick: continuesChain(r), then: done)
+            settled(outcome, quick: outcome == .done && continuesChain(r), then: done)
         }
     }
 
@@ -838,7 +848,7 @@ final class SkydiveSession {
 
     private func status(_ o: Outcome) -> Status {
         switch o {
-        case .done: return .succeeded
+        case .done, .pasted: return .succeeded
         case .refused: return .skipped
         case .invalid: return .failed
         }

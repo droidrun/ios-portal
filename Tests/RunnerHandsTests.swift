@@ -13,6 +13,14 @@ final class RunnerHandsTests: XCTestCase {
             let ends = [points.first, points.last].compactMap { $0 }.map { "\(Int($0[0])),\(Int($0[1]))" }
             calls.append("path \(ends.joined(separator: " to "))")
         }
+        var pasting = false
+        var holding = false
+        var holdsTouches: Bool { holding }
+        func touch(_ points: [[Double]], lift: Bool) async throws {
+            let ends = (points.count > 1 ? [points[0], points[points.count - 1]] : points).map { "\(Int($0[0])),\(Int($0[1]))" }
+            calls.append("\(lift ? "lift" : "touch") \(ends.joined(separator: " to "))")
+        }
+        func pastes(_ text: String) -> Bool { pasting }
         func type(_ text: String) async throws { calls.append("type \(text)") }
         func key(_ name: String, modifiers: [String]) async throws { calls.append("key \((modifiers + [name]).joined(separator: "+"))") }
         func home() async throws { calls.append("home") }
@@ -63,6 +71,17 @@ final class RunnerHandsTests: XCTestCase {
         XCTAssertEqual(fake.calls, ["path 0,478 to 330,478"])
     }
 
+    func testTextEnteredFromTheClipboardIsReportedAsPasted() async {
+        func type(_ text: String) async -> Outcome {
+            await withCheckedContinuation { c in hands.type(text) { c.resume(returning: $0) } }
+        }
+        let typed = await type("hello")
+        fake.pasting = true
+        let pasted = await type("привет")
+        XCTAssertEqual([typed, pasted], [.done, .pasted])
+        XCTAssertEqual(fake.calls, ["type hello", "type привет"])
+    }
+
     func testAnActionWithNoWayToDoItIsInvalid() async {
         let outcome = await press("VolumeUp")
         XCTAssertEqual(outcome, .invalid)
@@ -100,5 +119,42 @@ final class RunnerHandsTests: XCTestCase {
     func testADragElsewhereIsPlayedAsItIs() async {
         _ = await drag(100, 400, 300, 420)
         XCTAssertEqual(fake.calls, ["path 100,400 to 300,420"])
+    }
+
+    private func down(_ x: Float, _ y: Float) async -> Outcome {
+        await withCheckedContinuation { c in hands.touchDown(x, y) { c.resume(returning: $0) } }
+    }
+
+    func testAPressStaysDownWhereAFingerCanBeHeld() async {
+        fake.holding = true
+        let pressed = await down(100, 400)
+        // Down at once, so what a long press brings up shows while it is held.
+        XCTAssertEqual(fake.calls, ["touch 100,400"])
+        let moved = await withCheckedContinuation { c in hands.touchMove(300, 420) { c.resume(returning: $0) } }
+        let lifted = await withCheckedContinuation { c in hands.touchUp { c.resume(returning: $0) } }
+        XCTAssertEqual([pressed, moved, lifted], [.done, .done, .done])
+        XCTAssertEqual(fake.calls, ["touch 100,400", "touch 100,400 to 300,420", "lift 300,420"])
+    }
+
+    func testADragFromAnEdgeIsStillToldWhenItEnds() async {
+        fake.holding = true
+        _ = await drag(220, 950, 220, 650)
+        XCTAssertEqual(fake.calls, ["system home"])
+    }
+
+    func testAnInterruptedPressIsLiftedBeforeTheNextOne() async {
+        fake.holding = true
+        _ = await down(100, 400)
+        hands.interrupted()
+        _ = await down(50, 500)
+        XCTAssertEqual(fake.calls, ["touch 100,400", "lift 100,400", "touch 50,500"])
+    }
+
+    func testACancelledPressIsLiftedEvenBeforeItLands() async {
+        fake.holding = true
+        hands.touchDown(100, 400) { _ in }
+        hands.touchCancel()
+        _ = await down(50, 500)
+        XCTAssertEqual(fake.calls, ["touch 100,400", "lift 100,400", "touch 50,500"])
     }
 }
