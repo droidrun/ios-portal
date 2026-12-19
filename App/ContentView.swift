@@ -171,7 +171,7 @@ struct OptionsSheet: View {
                     Section {
                         Toggle("Show replies in the Dynamic Island", isOn: $skydive.islandReplies)
                     } footer: {
-                        Text("Each reply opens the Dynamic Island for a few seconds while it is read aloud.")
+                        Text("Each reply opens the Dynamic Island for a few seconds while it is read aloud. The first time, iOS asks on the Lock Screen whether to allow Live Activities from Skydive: this is what it is for.")
                     }
                 }
                 if skydive.signedIn {

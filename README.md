@@ -45,7 +45,8 @@ words after a pause. Taps after a pause, as between moves in a game, and noise i
 
 On an iPhone with a Dynamic Island each reply also opens the island for a few seconds, so you can read it
 over the app in front. Turn it off with **Show replies in the Dynamic Island** in the options. The Lock
-Screen only says that a session is running.
+Screen only says that a session is running. The first time, iOS asks there whether to allow Live Activities
+from Skydive: allow it to keep the replies in the island.
 
 ## Run it on an iPhone or iPad
 

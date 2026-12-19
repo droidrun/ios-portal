@@ -7,15 +7,20 @@ struct SkydiveIsland: WidgetBundle {
     var body: some Widget { ReplyActivity() }
 }
 
-/// ChatGPT's latest reply in the Dynamic Island. The Lock Screen only says that a session is running: a
-/// reply can quote what was on screen.
+/// ChatGPT's latest reply in the Dynamic Island. The Lock Screen only says what the activity is for: a
+/// reply can quote what was on screen. iOS puts its one-time "Allow Live Activities" question under it.
 struct ReplyActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ReplyAttributes.self) { _ in
-            Label("Skydive session running", systemImage: "waveform")
-                .font(.subheadline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
+            VStack(alignment: .leading, spacing: 3) {
+                Label("Skydive session running", systemImage: "waveform")
+                    .font(.subheadline.weight(.semibold))
+                Text("Shows ChatGPT's replies in the Dynamic Island.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
         } dynamicIsland: { context in
             let reply = context.state.reply
             return DynamicIsland {
