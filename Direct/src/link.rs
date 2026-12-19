@@ -1,7 +1,7 @@
-//! One connection to the phone's developer services: pairing, tunnel, and the input and screenshot services.
+//! One connection to the phone's developer services: pairing, tunnel, and the input services.
 //!
-//! The screen comes as screenshots, not from the display service's video stream: while that stream runs, iOS
-//! silences the microphone for every app, and it refuses to start the stream while a microphone is in use.
+//! The app doesn't see the screen through here: a screenshot takes most of a second, and while the display
+//! service streams video iOS silences the microphone for every app. The probe takes screenshots to check its steps.
 
 use idevice::{
     ReadWrite, RsdService,
@@ -49,35 +49,11 @@ pub struct Link {
     handshake: RsdHandshake,
     touch: UniversalHidServiceClient<Box<dyn ReadWrite>>,
     buttons: IndigoHidClient<Box<dyn ReadWrite>>,
-    screen: Option<Screen>,
+    /// Opened the first time a screenshot is taken.
+    screen: Option<ScreenCaptureServiceClient<Box<dyn ReadWrite>>>,
     /// Opened the first time text is copied.
     clipboard: Option<PasteboardServiceClient<Box<dyn ReadWrite>>>,
     pub dead: Arc<Dead>,
-}
-
-/// A link's screenshot service. It can be taken out of the link, so that a picture, which takes most of a
-/// second, is fetched beside touches and keys rather than ahead of them.
-pub struct Screen {
-    client: ScreenCaptureServiceClient<Box<dyn ReadWrite>>,
-    dead: Arc<Dead>,
-}
-
-impl Screen {
-    /// The screen as a PNG, the only format the service gives.
-    pub async fn shot(&mut self) -> Result<Vec<u8>, String> {
-        let result = match tokio::time::timeout(SHOT_TIMEOUT, self.client.take_screenshot(None, ImageFormat::Png)).await {
-            Ok(Ok(png)) => return Ok(png),
-            Ok(Err(e)) => format!("screenshot: {e:?}"),
-            Err(_) => "screenshot: timed out".into(),
-        };
-        self.dead.set();
-        Err(result)
-    }
-
-    /// Whether this is `link`'s own screenshot service, not one left over from a link since replaced.
-    pub fn of(&self, link: &Link) -> bool {
-        Arc::ptr_eq(&self.dead, &link.dead)
-    }
 }
 
 impl Link {
@@ -106,28 +82,24 @@ impl Link {
         let buttons = IndigoHidClient::connect_rsd(&mut adapter, &mut handshake)
             .await
             .map_err(|e| format!("button service: {e:?}"))?;
-        let screen = ScreenCaptureServiceClient::connect_rsd(&mut adapter, &mut handshake)
-            .await
-            .map_err(|e| format!("screenshot service: {e:?}"))?;
         let dead = Arc::new(Dead::default());
-        let screen = Some(Screen { client: screen, dead: dead.clone() });
-        Ok(Self { _pairing: pairing, adapter, handshake, touch, buttons, screen, clipboard: None, dead })
+        Ok(Self { _pairing: pairing, adapter, handshake, touch, buttons, screen: None, clipboard: None, dead })
     }
 
-    /// The screen as a PNG.
+    /// The screen as a PNG, the only format the service gives.
     pub async fn screenshot(&mut self) -> Result<Vec<u8>, String> {
-        match self.screen.as_mut() {
-            Some(screen) => screen.shot().await,
-            None => Err("screenshot: one is already being taken".into()),
+        if self.screen.is_none() {
+            let client = ScreenCaptureServiceClient::connect_rsd(&mut self.adapter, &mut self.handshake)
+                .await
+                .map_err(|e| format!("screenshot service: {e:?}"))?;
+            self.screen = Some(client);
         }
-    }
-
-    pub fn take_screen(&mut self) -> Option<Screen> {
-        self.screen.take()
-    }
-
-    pub fn give_screen(&mut self, screen: Screen) {
-        self.screen = Some(screen);
+        let Some(screen) = self.screen.as_mut() else { return Err("screenshot service: not open".into()) };
+        match tokio::time::timeout(SHOT_TIMEOUT, screen.take_screenshot(None, ImageFormat::Png)).await {
+            Ok(Ok(png)) => Ok(png),
+            Ok(Err(e)) => Err(format!("screenshot: {e:?}")),
+            Err(_) => Err("screenshot: timed out".into()),
+        }
     }
 
     /// One touchscreen sample: down or moved when `touching`, else the lift.

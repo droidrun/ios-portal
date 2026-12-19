@@ -5,8 +5,9 @@ import UIKit
 
 /// Controls this phone through its own iOS 27 developer services, with no runner and no Mac: the app reaches
 /// them through its loopback VPN with a pairing file made once from a Mac (scripts/pair.sh).
-/// The screen comes as screenshots. The services can stream it as video too, but while that stream runs iOS
-/// silences every app's microphone, as it does for iPhone Mirroring.
+/// It touches the screen and doesn't see it: the services' screenshots take most of a second each, and while
+/// they stream the screen as video iOS silences every app's microphone, as it does for iPhone Mirroring.
+/// The user shares the screen with the app instead (`ScreenFeed`).
 final class DirectControl: ScreenControl, @unchecked Sendable {
     struct Failure: LocalizedError {
         let errorDescription: String?
@@ -20,13 +21,10 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         return false
     }
 
-    private static let shortEdge = 540
     private static let logger = Logger(subsystem: "com.mobilerun.skydive", category: "direct")
 
     let lostMessage = "Lost control of the screen"
     private let work = DispatchQueue(label: "com.mobilerun.skydive.direct")
-    /// Pictures take most of a second each, so they have their own queue and touches don't wait for them.
-    private let pictures = DispatchQueue(label: "com.mobilerun.skydive.direct.pictures")
     private let points: CGSize
     private let lock = NSLock()
     private var held: OpaquePointer?
@@ -56,32 +54,6 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     func info() async throws -> RunnerClient.Info {
         try await open()
         return RunnerClient.Info(width: points.width, height: points.height)
-    }
-
-    func frame() async throws -> RunnerClient.Frame {
-        guard let frame = try await frame(wanted: { _ in true }) else { throw Failure(errorDescription: "The screenshot couldn't be read") }
-        return frame
-    }
-
-    func frame(wanted: (Int64) -> Bool) async throws -> RunnerClient.Frame? {
-        let asked = uptimeNs()
-        var png = Data()
-        try await call(on: pictures) { s, err, n in
-            var image: UnsafeMutablePointer<UInt8>?
-            var length = 0
-            let code = sd_screenshot(s, &image, &length, err, n)
-            if code == 0, let image {
-                png = Data(bytes: image, count: length)
-                sd_free(image, length)
-            }
-            return code
-        }
-        // Stamped with when it was asked for, so the picture is never older than it claims.
-        guard wanted(asked) else { return nil }
-        guard let frame = ScreenPicture.decode(png, shortEdge: Self.shortEdge, captureNs: asked) else {
-            throw Failure(errorDescription: "The screenshot couldn't be read")
-        }
-        return frame
     }
 
     func path(_ points: [[Double]]) async throws {
@@ -180,9 +152,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         let session = session
         self.session = nil
         Loopback.stop()
-        work.async { [self, pictures] in
-            // A picture still being fetched uses the session, so it has to finish first.
-            pictures.sync {}
+        work.async { [self] in
             guard let session else { return }
             if let finger { _ = sd_touch(session, false, finger.x, finger.y, nil, 0) }
             finger = nil
@@ -229,10 +199,10 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         }
     }
 
-    /// Runs one request on a queue. The library reopens a dropped connection, so a failure is tried once more.
-    private func call(on queue: DispatchQueue? = nil, _ body: @escaping (OpaquePointer, UnsafeMutablePointer<CChar>, Int) -> Int32) async throws {
+    /// Runs one request, in order. The library reopens a dropped connection, so a failure is tried once more.
+    private func call(_ body: @escaping (OpaquePointer, UnsafeMutablePointer<CChar>, Int) -> Int32) async throws {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-            (queue ?? work).async { [self] in
+            work.async { [self] in
                 guard let session else { return c.resume(throwing: Failure(errorDescription: lostMessage)) }
                 var err = [CChar](repeating: 0, count: 256)
                 var code = body(session, &err, err.count)

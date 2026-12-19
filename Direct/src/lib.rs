@@ -1,14 +1,11 @@
 //! Controls this iPhone through its own iOS 27 developer services, reached through a loopback VPN with a
-//! RemotePairing file: touches, keys, buttons and screenshots, over one connection kept for the session.
+//! RemotePairing file: touches, keys and buttons, over one connection kept for the session.
 
 pub mod link;
 
-use link::{Link, Screen};
-use std::collections::VecDeque;
+use link::Link;
 use std::ffi::{CStr, CString, c_char, c_void};
-use std::future::Future;
 use std::net::IpAddr;
-use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -32,7 +29,6 @@ pub struct SdPoint {
 
 enum Job {
     Connect,
-    Screenshot,
     Touch { touching: bool, x: u16, y: u16 },
     Stroke(Vec<(u16, u16, u32)>),
     Drag(Vec<(u16, u16, u32)>),
@@ -41,8 +37,7 @@ enum Job {
     Copy(String),
 }
 
-type Reply = oneshot::Sender<Result<Vec<u8>, String>>;
-type Shot = Pin<Box<dyn Future<Output = (Screen, Result<Vec<u8>, String>)>>>;
+type Reply = oneshot::Sender<Result<(), String>>;
 
 struct Request {
     job: Job,
@@ -64,7 +59,7 @@ unsafe impl Sync for Context {}
 type Note = Arc<dyn Fn(&str) + Send + Sync>;
 
 impl SdSession {
-    fn call(&self, job: Job) -> Result<Vec<u8>, String> {
+    fn call(&self, job: Job) -> Result<(), String> {
         let tx = self.tx.as_ref().ok_or("closed")?;
         let (reply, answer) = oneshot::channel();
         tx.send(Request { job, reply }).map_err(|_| "closed".to_string())?;
@@ -78,34 +73,17 @@ impl SdSession {
     }
 }
 
-/// Serves requests in order over one link, and reopens the link when it drops. A screenshot is the exception
-/// to the order: it runs beside the requests that follow it, so a touch doesn't wait for a picture.
+/// Serves requests in order over one link, and reopens the link when it drops.
 async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::UnboundedReceiver<Request>) {
     let mut link: Option<Link> = None;
     let mut retry: Option<(Instant, Duration)> = None;
-    let mut shot: Option<(Shot, Reply)> = None;
-    let mut shots_waiting: VecDeque<Reply> = VecDeque::new();
     loop {
-        if shot.is_none() && !shots_waiting.is_empty() {
-            if let Some(mut screen) = link.as_mut().and_then(Link::take_screen) {
-                let reply = shots_waiting.pop_front().expect("checked above");
-                shot = Some((Box::pin(async move { let result = screen.shot().await; (screen, result) }), reply));
-            }
-        }
         let dead = link.as_ref().map(|l| l.dead.clone());
         let request = tokio::select! {
             r = rx.recv() => match r { Some(r) => r, None => break },
-            (screen, result) = async { match shot.as_mut() { Some((taking, _)) => taking.as_mut().await, None => std::future::pending().await } } => {
-                let (_, reply) = shot.take().expect("it just finished");
-                if let Some(l) = link.as_mut().filter(|l| screen.of(l)) {
-                    l.give_screen(screen);
-                }
-                let _ = reply.send(result);
-                continue;
-            }
             _ = async { match &dead { Some(d) => d.notify.notified().await, None => std::future::pending().await } } => {
                 note("connection to the phone's services dropped; reconnecting");
-                drop_link(&mut link, &mut shot, &mut shots_waiting);
+                link = None;
                 retry = Some((Instant::now(), Duration::from_secs(1)));
                 continue;
             }
@@ -119,7 +97,7 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
             }
         };
         if link.as_ref().is_some_and(|l| l.dead.is_set()) {
-            drop_link(&mut link, &mut shot, &mut shots_waiting);
+            link = None;
         }
         if link.is_none() {
             match open(host, &rp_path).await {
@@ -133,10 +111,6 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
         let Some(l) = link.as_mut() else { continue };
         let result = match request.job {
             Job::Connect => Ok(()),
-            Job::Screenshot => {
-                shots_waiting.push_back(request.reply);
-                continue;
-            }
             Job::Touch { touching, x, y } => l.touch(touching, x, y).await,
             Job::Stroke(points) => l.stroke(&points).await,
             Job::Drag(points) => l.drag(&points).await,
@@ -144,15 +118,7 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
             Job::Button { page, usage, times } => l.button(page, usage, times).await,
             Job::Copy(text) => l.copy(&text).await,
         };
-        let _ = request.reply.send(result.map(|_| Vec::new()));
-    }
-}
-
-/// Lets go of a link, and answers the screenshots that were counting on it.
-fn drop_link(link: &mut Option<Link>, shot: &mut Option<(Shot, Reply)>, shots_waiting: &mut VecDeque<Reply>) {
-    *link = None;
-    for reply in shot.take().map(|(_, reply)| reply).into_iter().chain(shots_waiting.drain(..)) {
-        let _ = reply.send(Err("the connection to the phone's services dropped".into()));
+        let _ = request.reply.send(result);
     }
 }
 
@@ -231,40 +197,6 @@ pub unsafe extern "C" fn sd_open(
 pub unsafe extern "C" fn sd_connect(s: *mut SdSession, err: *mut c_char, err_len: usize) -> i32 {
     let Some(s) = (unsafe { s.as_ref() }) else { return -1 };
     unsafe { report(s.call(Job::Connect), err, err_len) }
-}
-
-/// Takes a picture of the screen as a PNG, beside the other calls: call it from a thread of its own. On success `*image` and `*len` hold it; give it back with `sd_free`.
-///
-/// # Safety
-/// As `sd_connect`; `image` and `len` are writable.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sd_screenshot(s: *mut SdSession, image: *mut *mut u8, len: *mut usize, err: *mut c_char, err_len: usize) -> i32 {
-    let Some(s) = (unsafe { s.as_ref() }) else { return -1 };
-    if image.is_null() || len.is_null() {
-        return -1;
-    }
-    match s.call(Job::Screenshot) {
-        Ok(bytes) => {
-            let boxed = bytes.into_boxed_slice();
-            unsafe {
-                *len = boxed.len();
-                *image = Box::into_raw(boxed) as *mut u8;
-            }
-            0
-        }
-        Err(e) => unsafe { report::<()>(Err(e), err, err_len) },
-    }
-}
-
-/// Frees a picture from `sd_screenshot`.
-///
-/// # Safety
-/// `image` and `len` are exactly what `sd_screenshot` returned, once.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn sd_free(image: *mut u8, len: usize) {
-    if !image.is_null() {
-        drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(image, len)) });
-    }
 }
 
 /// One touchscreen sample in the screen's 0-65535 space: down or moved while `touching`, else the lift.

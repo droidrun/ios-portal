@@ -1,15 +1,10 @@
 import Foundation
 
-/// What sees the screen and touches it for a session: the XCTest runner, or the phone's own services.
+/// What touches the screen for a session: the XCTest runner, or the phone's own services.
 protocol ScreenControl: AnyObject, Sendable {
     /// Shown when it stops answering mid-session.
     var lostMessage: String { get }
     func info() async throws -> RunnerClient.Info
-    /// The current screen, scaled to the picture size, as BGRA rows.
-    func frame() async throws -> RunnerClient.Frame
-    /// As `frame()`, but nil for a picture `wanted` turns down, given when it was taken. It is asked
-    /// before the costly part of reading the picture, where there is one.
-    func frame(wanted: (Int64) -> Bool) async throws -> RunnerClient.Frame?
     /// One touch: down at the first point, through the rest, up at the last. Points are [x, y, seconds].
     func path(_ points: [[Double]]) async throws
     /// Whether a finger can stay down between calls. Without that a press is recorded and played back
@@ -35,11 +30,13 @@ extension ScreenControl {
     func touch(_ points: [[Double]], lift: Bool) async throws { throw RunnerClient.Failure.rejected("Not available here") }
     func pastes(_ text: String) -> Bool { false }
     func stayAwake() async throws {}
+}
 
-    func frame(wanted: (Int64) -> Bool) async throws -> RunnerClient.Frame? {
-        let frame = try await frame()
-        return wanted(frame.captureNs) ? frame : nil
-    }
+/// A control that also sees the screen, in pictures it takes. Where there is none the user shares the
+/// screen with the app as video.
+protocol ScreenCamera: ScreenControl {
+    /// The current screen, scaled to the picture size, as BGRA rows.
+    func frame() async throws -> RunnerClient.Frame
 }
 
 extension RunnerClient: ScreenControl {
@@ -51,6 +48,8 @@ extension RunnerClient: ScreenControl {
     }
     func close() {}
 }
+
+extension RunnerClient: ScreenCamera {}
 
 enum Control {
     /// Direct control when this phone is set up for it, else the runner.

@@ -1,0 +1,83 @@
+@testable import Skydive
+import XCTest
+
+final class ScreenFeedTests: XCTestCase {
+    func testAHeaderSurvivesTheTrip() {
+        let header = ScreenFrames.Header(width: 540, height: 1173, stride: 2176, captureNs: 123_456_789_012)
+        let bytes = header.encoded()
+        XCTAssertEqual(bytes.count, ScreenFrames.headerSize)
+        XCTAssertEqual(ScreenFrames.Header(bytes), header)
+        XCTAssertEqual(header.length, 2176 * 1173)
+    }
+
+    func testRefusesWhatIsNotAFrame() {
+        var bytes = ScreenFrames.Header(width: 540, height: 1173, stride: 2160, captureNs: 1).encoded()
+        XCTAssertNil(ScreenFrames.Header(Array(bytes.dropLast())))
+        bytes[0] ^= 0xFF
+        XCTAssertNil(ScreenFrames.Header(bytes))
+        XCTAssertNil(ScreenFrames.Header(ScreenFrames.Header(width: 540, height: 100_000, stride: 2160, captureNs: 1).encoded()))
+        XCTAssertNil(ScreenFrames.Header(ScreenFrames.Header(width: 540, height: 1173, stride: 100, captureNs: 1).encoded()))
+    }
+
+    func testScalesTheShortEdgeDown() {
+        XCTAssertTrue(ScreenFrames.size(width: 1320, height: 2868) == (540, 1173))
+        XCTAssertTrue(ScreenFrames.size(width: 2868, height: 1320) == (1173, 540))
+        XCTAssertTrue(ScreenFrames.size(width: 320, height: 480) == (320, 480))
+    }
+
+    func testFrameStampsNeverGoBack() {
+        var clock = FeedClock(lagNs: 100)
+        XCTAssertEqual(clock.arrived(captureNs: 1_000, nowNs: 1_020), 1_000)
+        XCTAssertEqual(clock.arrived(captureNs: 990, nowNs: 1_030), 1_001)
+        // A frame can't show the screen later than it arrived.
+        XCTAssertEqual(clock.arrived(captureNs: 9_000, nowNs: 1_040), 1_040)
+    }
+
+    func testAStillScreenIsTheLastFrameOnceAChangeWouldHaveArrived() {
+        var clock = FeedClock(lagNs: 100)
+        XCTAssertNil(clock.still(nowNs: 5_000))
+        _ = clock.arrived(captureNs: 1_000, nowNs: 1_020)
+        XCTAssertNil(clock.still(nowNs: 1_119))
+        XCTAssertEqual(clock.still(nowNs: 1_120), 1_020)
+        XCTAssertNil(clock.still(nowNs: 1_120))
+        XCTAssertEqual(clock.still(nowNs: 1_500), 1_400)
+        // A frame after that still counts as later.
+        XCTAssertEqual(clock.arrived(captureNs: 1_390, nowNs: 1_510), 1_401)
+        XCTAssertNil(clock.still(nowNs: 1_600))
+    }
+
+    func testFramesFromABroadcastComeOutInOrder() async throws {
+        let path = "/tmp/skydive-feed-\(getpid())"
+        defer { unlink(path) }
+        let feed = ScreenFeed()
+        let started = expectation(description: "broadcast started")
+        let stopped = expectation(description: "broadcast stopped")
+        guard feed.start(at: path, { on in (on ? started : stopped).fulfill() }) else { throw XCTSkip("No socket here") }
+        defer { feed.stop() }
+        let frames = feed.frames()
+        let fd = ScreenFrames.connect(to: path)
+        XCTAssertGreaterThanOrEqual(fd, 0)
+        await fulfillment(of: [started], timeout: 2)
+        XCTAssertTrue(feed.connected)
+
+        let now = uptimeNs()
+        let header = ScreenFrames.Header(width: 4, height: 2, stride: 16, captureNs: now - 1_000_000)
+        let pixels = [UInt8](0..<32)
+        XCTAssertTrue(header.encoded().withUnsafeBytes { ScreenFrames.writeAll(fd, $0.baseAddress!, $0.count) })
+        XCTAssertTrue(pixels.withUnsafeBytes { ScreenFrames.writeAll(fd, $0.baseAddress!, $0.count) })
+        var iterator = frames.makeAsyncIterator()
+        let frame = await iterator.next()
+        XCTAssertEqual(frame?.captureNs, now - 1_000_000)
+        XCTAssertEqual(frame.map { [UInt8]($0.pixels) }, pixels)
+        XCTAssertEqual(frame?.stride, 16)
+
+        XCTAssertNil(feed.still(nowNs: uptimeNs()))
+        let later = uptimeNs() + ScreenFeed.lagNs
+        XCTAssertEqual(feed.still(nowNs: later)?.captureNs, later - ScreenFeed.lagNs)
+
+        close(fd)
+        await fulfillment(of: [stopped], timeout: 2)
+        XCTAssertFalse(feed.connected)
+        XCTAssertNil(feed.still(nowNs: uptimeNs() + 10 * ScreenFeed.lagNs))
+    }
+}

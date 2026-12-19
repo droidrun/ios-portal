@@ -31,6 +31,8 @@
 	<string>ChatGPT hears you while a Skydive session runs.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>SkydiveGroup</key>
+	<string>group.$(SKYDIVE_BUNDLE_ID)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

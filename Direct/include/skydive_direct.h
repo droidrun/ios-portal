@@ -10,9 +10,6 @@ typedef void (*SdNoteCallback)(void *ctx, const char *text);
 
 SdSession *sd_open(const char *host, const char *pairing_path, void *ctx, SdNoteCallback on_note);
 int32_t sd_connect(SdSession *s, char *err, size_t err_len);
-// A PNG of the screen; free it with sd_free. It runs beside the other calls, from a thread of its own.
-int32_t sd_screenshot(SdSession *s, uint8_t **image, size_t *len, char *err, size_t err_len);
-void sd_free(uint8_t *image, size_t len);
 int32_t sd_touch(SdSession *s, bool touching, uint16_t x, uint16_t y, char *err, size_t err_len);
 /// Puts UTF-8 `text` on the phone's clipboard in place of what was there.
 int32_t sd_copy(SdSession *s, const char *text, char *err, size_t err_len);

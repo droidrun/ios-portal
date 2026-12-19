@@ -63,16 +63,7 @@ async fn main() {
                 down.and(link.key(*u as u16, false).await)
             }
             ("shot", _) => {
-                // The phone takes one screenshot at a time, and a running session takes them all the time.
-                let mut shot = link.screenshot().await;
-                for _ in 0..40 {
-                    if !matches!(&shot, Err(e) if e.contains("already in progress")) {
-                        break;
-                    }
-                    tokio::time::sleep(Duration::from_millis(60)).await;
-                    shot = link.screenshot().await;
-                }
-                shot.and_then(|png| std::fs::write(rest, png).map_err(|e| e.to_string()))
+                link.screenshot().await.and_then(|png| std::fs::write(rest, png).map_err(|e| e.to_string()))
             }
             ("shots", [count]) => {
                 let t = Instant::now();
@@ -80,7 +71,7 @@ async fn main() {
                 let mut result = Ok(());
                 for _ in 0..*count {
                     match link.screenshot().await {
-                        Ok(jpeg) => bytes += jpeg.len(),
+                        Ok(png) => bytes += png.len(),
                         Err(e) => {
                             result = Err(e);
                             break;

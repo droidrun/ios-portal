@@ -27,12 +27,14 @@ targets:
       - App
       - Shared
       - Island/ReplyAttributes.swift
+      - Broadcast/ScreenFrames.swift
     dependencies:
       - package: WebRTC
       - package: MediaPipe
         product: MediaPipeTasksAudio
       - target: SkydiveTunnel
       - target: SkydiveIsland
+      - target: SkydiveBroadcast
     info:
       path: App/Info.plist
       properties:
@@ -47,6 +49,7 @@ targets:
         UIBackgroundModes: [audio]
         NSMicrophoneUsageDescription: ChatGPT hears you while a Skydive session runs.
         NSSupportsLiveActivities: true
+        SkydiveGroup: group.$(SKYDIVE_BUNDLE_ID)
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     preBuildScripts:
@@ -102,6 +105,27 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(SKYDIVE_BUNDLE_ID).island
+  # Sends the screen to the app as video, once the user starts sharing it for a session.
+  SkydiveBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Broadcast
+    info:
+      path: Broadcast/Info.plist
+      properties:
+        CFBundleDisplayName: Skydive
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        SkydiveGroup: group.$(SKYDIVE_BUNDLE_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(SKYDIVE_BUNDLE_ID).broadcast
+        CODE_SIGN_ENTITLEMENTS: Broadcast/Broadcast.entitlements
   SkydiveRunner:
     type: bundle.ui-testing
     platform: iOS

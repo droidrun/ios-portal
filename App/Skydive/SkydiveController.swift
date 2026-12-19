@@ -22,6 +22,9 @@ final class SkydiveController: ObservableObject {
     static let efforts = ["low", "medium", "high"]
     private static let maxSessionMs: Int64 = 30 * 60 * 1000
     private static let frameEveryMs: Int64 = 125
+    /// How often a still screen is sent again.
+    private static let stillEveryNs: Int64 = 450_000_000
+    private static let sharingWaitMs: Int64 = 60_000
     /// Well under the shortest Auto-Lock setting, 30 seconds.
     private static let stayAwakeEveryNs: Int64 = 20_000_000_000
     private let logger = Logger(subsystem: "com.mobilerun.skydive", category: "session")
@@ -36,6 +39,8 @@ final class SkydiveController: ObservableObject {
     @Published private(set) var direct = false
     @Published private(set) var muted = false
     @Published private(set) var label: String?
+    /// A session is waiting for the user to start sharing the screen.
+    @Published private(set) var needsSharing = false
     @Published var effort: String {
         didSet { UserDefaults.standard.set(effort, forKey: "effort") }
     }
@@ -62,6 +67,14 @@ final class SkydiveController: ObservableObject {
     private var signInTask: Task<Void, Never>?
     private var connectTask: Task<Void, Never>?
     private var captureTask: Task<Void, Never>?
+    private var videoTask: Task<Void, Never>?
+    private let feed = ScreenFeed()
+    /// ChatGPT sees the screen as video the user shares, not as pictures a runner takes.
+    private var video = false
+    private var atHome = false
+    /// The picture last sent on, and when it went.
+    private var sent: (width: Int, height: Int, captureNs: Int64, atNs: Int64)?
+    private var timed = Int64.min
     private var peer: SkydivePeer?
     private var pictures: Pictures?
     private var session: SkydiveSession?
@@ -154,7 +167,41 @@ final class SkydiveController: ObservableObject {
         if islandReplies { island.start() }
         label = nil
         muted = false
+        // In direct control the screen goes to ChatGPT as video, which iOS only gives an app while the
+        // user shares the screen with it.
+        if Control.direct {
+            guard feed.start({ [weak self] on in onMain { self?.sharingChanged(on) } }) else {
+                return finish("This build of Skydive can't receive the screen", accessDenied: false)
+            }
+            video = true
+            needsSharing = true
+            ScreenBroadcast.ask()
+            timers.append(onMain(after: Self.sharingWaitMs) { [weak self] in
+                guard let self, self.needsSharing else { return }
+                self.finish("Start sharing the screen so ChatGPT can see it", accessDenied: false)
+            })
+        }
         connectTask = Task { await connect() }
+    }
+
+    /// Shows the Start Sharing sheet again, for a user who closed it.
+    func askForSharing() {
+        if needsSharing { ScreenBroadcast.ask() }
+    }
+
+    private func sharingChanged(_ on: Bool) {
+        guard running, video else { return }
+        logger.notice("Screen sharing \(on ? "started" : "stopped", privacy: .public)")
+        needsSharing = !on
+        if !on { return finish("Screen sharing stopped", accessDenied: false) }
+        if phase == .live { goHome() }
+    }
+
+    /// ChatGPT starts from the home screen rather than this app.
+    private func goHome() {
+        guard !atHome, let hands else { return }
+        atHome = true
+        hands.key(KeyChord(key: "go_home")) { _ in }
     }
 
     func stop() {
@@ -266,6 +313,14 @@ final class SkydiveController: ObservableObject {
         connectTask = nil
         captureTask?.cancel()
         captureTask = nil
+        videoTask?.cancel()
+        videoTask = nil
+        feed.stop()
+        video = false
+        needsSharing = false
+        atHome = false
+        sent = nil
+        timed = .min
         timers.forEach { $0() }
         timers.removeAll()
         wobble?()
@@ -291,36 +346,39 @@ final class SkydiveController: ObservableObject {
     /// Keeps pictures of the screen coming while the session is live.
     private func capture(_ client: ScreenControl) {
         captureTask = Task {
-            var size: (Int, Int)?
             var failures = 0
             var awakeAt = uptimeNs()
-            var timed = Int64.min
-            while !Task.isCancelled, phase == .live, let peer, let pictures {
+            while !Task.isCancelled, phase == .live, let pictures {
                 let started = uptimeNs()
                 if started - awakeAt > Self.stayAwakeEveryNs {
                     awakeAt = started
                     // Beside the pictures, so one never waits behind a long swipe.
                     Task { try? await client.stayAwake() }
                 }
+                var wait = Self.frameEveryMs
                 do {
-                    // A picture taken before the last input settled shows a screen that is gone: none is
-                    // started that early, and one already on its way is dropped unread.
-                    let settles = pictures.freshAfter
-                    if settles > started { try await Task.sleep(nanoseconds: UInt64(settles - started)) }
-                    let frame = try await client.frame(wanted: pictures.isCurrent)
-                    if Task.isCancelled || phase != .live { break }
-                    failures = 0
-                    guard let frame else { continue }
-                    if let size, size != (frame.width, frame.height) {
-                        if let info = try? await client.info() { hands?.resize(width: info.width, height: info.height) }
-                        session?.windowChanged()
-                    }
-                    size = (frame.width, frame.height)
-                    peer.push(frame)
-                    let input = pictures.freshAfter
-                    if input != timed, input > 0, frame.captureNs >= input {
-                        timed = input
-                        logger.debug("Picture \((uptimeNs() - input) / 1_000_000) ms after the last input settled")
+                    if let camera = client as? ScreenCamera {
+                        // A picture taken before the last input settled shows a screen that is gone: none is
+                        // started that early, and one already on its way is dropped.
+                        let settles = pictures.freshAfter
+                        if settles > started { try await Task.sleep(nanoseconds: UInt64(settles - started)) }
+                        let frame = try await camera.frame()
+                        if Task.isCancelled || phase != .live { break }
+                        failures = 0
+                        guard pictures.isCurrent(frame.captureNs) else { continue }
+                        await show(frame, from: client)
+                    } else {
+                        // Video sends nothing while the screen is still, so the last frame goes again as
+                        // the screen now: when ChatGPT is owed a picture from after an input, and now and then.
+                        let owed = !pictures.hasFresh()
+                        let due = owed ? pictures.freshAfter + ScreenFeed.lagNs : (sent?.atNs ?? 0) + Self.stillEveryNs
+                        if started < due {
+                            if owed { wait = max(1, (due - started) / 1_000_000 + 1) }
+                        } else if let frame = feed.still(nowNs: started) {
+                            await show(frame, from: client)
+                        } else if owed {
+                            wait = 20
+                        }
                     }
                 } catch is CancellationError {
                     break
@@ -328,8 +386,26 @@ final class SkydiveController: ObservableObject {
                     failures += 1
                     if failures >= 3 { return finish(client.lostMessage, accessDenied: false) }
                 }
-                await nudge.wait(ms: Self.frameEveryMs - (uptimeNs() - started) / 1_000_000)
+                await nudge.wait(ms: wait - (uptimeNs() - started) / 1_000_000)
             }
+        }
+    }
+
+    /// Sends a picture on to ChatGPT, unless a later one already went.
+    private func show(_ frame: RunnerClient.Frame, from client: ScreenControl) async {
+        guard phase == .live, frame.captureNs > sent?.captureNs ?? .min else { return }
+        if let sent, (sent.width, sent.height) != (frame.width, frame.height) {
+            if let info = try? await client.info() { hands?.resize(width: info.width, height: info.height) }
+            session?.windowChanged()
+            guard phase == .live, frame.captureNs > self.sent?.captureNs ?? .min else { return }
+        }
+        guard let peer, let pictures else { return }
+        sent = (frame.width, frame.height, frame.captureNs, uptimeNs())
+        peer.push(frame)
+        let input = pictures.freshAfter
+        if input != timed, input > 0, frame.captureNs >= input {
+            timed = input
+            logger.debug("Picture \((uptimeNs() - input) / 1_000_000) ms after the last input settled")
         }
     }
 }
@@ -342,14 +418,19 @@ extension SkydiveController: SkydiveLink {
     }
 
     func activated() {
-        guard let hands, let client = control else { return }
+        guard hands != nil, let client = control else { return }
         logger.notice("Session live")
         phase = .live
         applyMic()
         let outputs = AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType.rawValue).joined(separator: ",")
         logger.notice("Audio out: \(outputs, privacy: .public)")
-        // ChatGPT starts from the home screen rather than this app.
-        hands.key(KeyChord(key: "go_home")) { _ in }
+        // Going home takes the Start Sharing sheet away, so with video it waits for the sharing to start.
+        if !video || feed.connected { goHome() }
+        if video {
+            videoTask = Task { [feed] in
+                for await frame in feed.frames() { await show(frame, from: client) }
+            }
+        }
         capture(client)
         timers.append(onMain(after: Self.maxSessionMs) { [weak self] in
             self?.finish("Skydive stopped after 30 minutes", accessDenied: false)

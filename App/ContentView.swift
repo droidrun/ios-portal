@@ -44,6 +44,11 @@ struct SkydiveCard: View {
                 .accessibilityLabel("Skydive options")
             }
             Text(status).font(.subheadline).foregroundStyle(Theme.muted)
+            if skydive.needsSharing {
+                Button("Show Start Sharing", action: skydive.askForSharing)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.foreground)
+            }
             if let problem {
                 Text(problem).font(.subheadline).foregroundStyle(Theme.destructive)
             }
@@ -77,11 +82,13 @@ struct SkydiveCard: View {
         .padding(16)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.border))
+        .background(BroadcastPickerHost().frame(width: 1, height: 1).opacity(0.02).allowsHitTesting(false))
         .sheet(isPresented: $showingOptions) { OptionsSheet() }
     }
 
     private var status: String {
         if skydive.signingIn { return "Finish signing in in your browser…" }
+        if skydive.needsSharing { return "Tap Start Sharing so ChatGPT can see your screen." }
         switch skydive.phase {
         case .connecting: return "Connecting…"
         case .live: return skydive.muted ? "Microphone off" : "Listening · ChatGPT is using your phone"

@@ -61,6 +61,9 @@ The runner keeps working while the phone is unplugged, until it is stopped or th
 
 Device builds need the Network Extensions capability on your team (free personal teams don't have it) and
 [Rust](https://rustup.rs) with `rustup target add aarch64-apple-ios`, for the direct-control library below.
+The app and its screen-sharing extension also share an app group, `group.<bundle id>`, which Xcode adds to
+your team by itself. If `xcodebuild` says **No Accounts** although Xcode is signed in, pick your team for
+each target in Xcode and build there once: the command line then finds the profiles Xcode made.
 
 ## Without the runner (iOS 27)
 
@@ -68,7 +71,11 @@ iOS 27 has developer services that send touches and keys and stream the screen. 
 from a Mac; Skydive uses them from the phone itself. They refuse connections from the phone's own addresses,
 so the app brings up a small VPN that never leaves the phone (`Tunnel/`): it sends anything addressed to
 `10.7.0.1` straight back. Through it the app pairs with the phone's RemotePairing service, opens a tunnel, and
-drives the touch, keyboard and screenshot services (`Direct/`, Rust, on [idevice](https://github.com/jkcoxson/idevice)).
+drives the touch and keyboard services (`Direct/`, Rust, on [idevice](https://github.com/jkcoxson/idevice)).
+
+ChatGPT sees the screen as video you share with Skydive, the way a video call shares it. When a session
+starts iOS shows its Screen Sharing sheet: tap **Start Sharing**. A broadcast extension (`Broadcast/`) then
+passes the screen to the app, up to 30 frames a second, through a folder the two share.
 
 Set up once, with the phone connected and unlocked, and Skydive installed:
 
@@ -77,7 +84,8 @@ scripts/pair.sh <device udid>
 ```
 
 The phone asks you to trust the Mac; the script then copies a pairing file into the app. The first session
-asks to add a VPN configuration. After that Skydive shows **Controls this iPhone directly** and needs no Mac.
+asks to add a VPN configuration, and every session asks to share the screen. After that Skydive shows
+**Controls this iPhone directly** and needs no Mac.
 The runner is still used on the Simulator, on iOS below 27, and when no
 pairing file is there.
 
@@ -92,10 +100,12 @@ What to know:
   digits, symbols, and accented letters such as é, ü, ñ and ç. Text in other scripts, and emoji, goes in
   from the clipboard instead: it replaces what you had copied, and iOS asks whether to allow the paste
   unless the app being typed into has Paste from Other Apps set to Allow in Settings.
-- The screen comes as screenshots, one or two a second on a busy screen and up to five on a plain one, so
-  ChatGPT sees changes later than with the runner. The services can stream video, but while that stream runs
-  iOS silences every app's microphone, as it does for iPhone Mirroring, and it won't start the stream while a
-  microphone is in use.
+- The screen is shared only during a session, and iOS shows its red recording mark meanwhile. A session
+  that isn't given the screen within a minute ends, and one whose sharing you stop ends with it. When a
+  session ends, iOS says that the broadcast to Skydive has stopped: that notice is its own and can't be
+  turned off.
+- The developer services can show the screen too, but not well enough: a screenshot takes most of a
+  second, and while they stream video iOS silences every app's microphone, as it does for iPhone Mirroring.
 - Developer Mode must stay on.
 - Mac shortcuts for system actions (Cmd+H, Cmd+Tab, Cmd+Space) and swipes up from the bottom edge do
   nothing when they come from these services, so Skydive presses the Home button instead: once for home,
@@ -147,12 +157,16 @@ xcodegen generate   # after changing project.yml
 xcodebuild test -project Skydive.xcodeproj -scheme Skydive -destination "platform=iOS Simulator,name=iPhone 17 Pro"
 ```
 
-The unit tests cover the session logic, key parsing, system actions, picture stamps, signaling, and the direct
-backend's key map and screenshot decoding. `cargo test --lib` in `Direct/` covers how finger paths are smoothed.
+The unit tests cover the session logic, key parsing, system actions, picture stamps, signaling, the direct
+backend's key map, and the frames of a shared screen. `cargo test --lib` in `Direct/` covers how finger paths
+are smoothed.
 
 A debug build launched with `SKYDIVE_DIRECT_CHECK=1` checks direct control on the phone: it goes home, opens
-search, types and clears, opens the app switcher and Control Center, and saves what the screen showed and
-how loud the microphone was to the app's `Documents/direct-check*`.
+search, types and clears, opens the app switcher and Control Center, and notes how each step went and how
+loud the microphone was in the app's `Documents/direct-check.txt`.
+
+Don't judge speed or smoothness while a log stream from a Mac (Console, `idevicesyslog`) is attached to the
+phone: the stream alone keeps more than one of its cores busy and makes its animations stutter.
 
 The session writes each command ChatGPT sent and its result to the phone's log (subsystem
 `com.mobilerun.skydive`), without typed text or single characters.
