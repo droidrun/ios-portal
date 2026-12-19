@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0413AD12537A650AD6DB16A7 /* LoopbackHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21932466FDA6D80FC925D933 /* LoopbackHTTP.swift */; };
 		0801BCAA4C076FF6F8B6DD44 /* silence.caf in Resources */ = {isa = PBXBuildFile; fileRef = F64ABD6B94D85B6A25716E4F /* silence.caf */; };
+		0A968CA3DB3D9F49B0C04C5E /* ScreenControlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F40339F6C1875AC930E1A4E /* ScreenControlTests.swift */; };
 		1A6B06EC0BF7A25B223D1356 /* PicturesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E95ECB9DFDB88381AE3855 /* PicturesTests.swift */; };
 		1C99494D96B949852C2AA66E /* ReplyLanguageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B704F39D73D79316DC2B918F /* ReplyLanguageTests.swift */; };
 		286AF423E84E3DA85D0FE580 /* ReplyIslandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7FCFA52A40D6E74FACE89E8 /* ReplyIslandTests.swift */; };
@@ -121,6 +122,7 @@
 		27F213110DE086AFCC39B265 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		2B1CA1E48C809B5A860557F5 /* ReplyLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyLanguage.swift; sourceTree = "<group>"; };
 		2F0F2A52C9E88A1214DC1499 /* EventSynth.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = EventSynth.h; sourceTree = "<group>"; };
+		2F40339F6C1875AC930E1A4E /* ScreenControlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenControlTests.swift; sourceTree = "<group>"; };
 		2FC957BD62A2523341D621A0 /* SkydiveSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveSession.swift; sourceTree = "<group>"; };
 		3F23049A067F2B321339BA5E /* Skydive.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Skydive.entitlements; sourceTree = "<group>"; };
 		4026F00EE1CE8C31B6EAECF2 /* Clock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Clock.swift; sourceTree = "<group>"; };
@@ -294,6 +296,7 @@
 				A7FCFA52A40D6E74FACE89E8 /* ReplyIslandTests.swift */,
 				B704F39D73D79316DC2B918F /* ReplyLanguageTests.swift */,
 				FC8CF2097B46C979389AA818 /* RunnerHandsTests.swift */,
+				2F40339F6C1875AC930E1A4E /* ScreenControlTests.swift */,
 				F168554D266A5E83514A1196 /* ScreenPictureTests.swift */,
 				55124D7BF705E99D28CFD3BC /* SignalingTests.swift */,
 				9E7FB1E3A837EC6DB1A22CED /* SkydiveSessionTests.swift */,
@@ -536,6 +539,7 @@
 				286AF423E84E3DA85D0FE580 /* ReplyIslandTests.swift in Sources */,
 				1C99494D96B949852C2AA66E /* ReplyLanguageTests.swift in Sources */,
 				533FAED420289E3C7A74F0D4 /* RunnerHandsTests.swift in Sources */,
+				0A968CA3DB3D9F49B0C04C5E /* ScreenControlTests.swift in Sources */,
 				3B3F7A504F5C3200C9954C76 /* ScreenPictureTests.swift in Sources */,
 				606231F2D017AF7DBB5E0783 /* SignalingTests.swift in Sources */,
 				5886080962681720F2EB7BF4 /* SkydiveSessionTests.swift in Sources */,

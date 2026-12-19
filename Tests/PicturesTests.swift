@@ -24,6 +24,16 @@ final class PicturesTests: XCTestCase {
         XCTAssertTrue(p.hasFresh())
     }
 
+    func testAPictureTakenBeforeAnInputSettledIsNotCurrent() {
+        let p = Pictures(settleNs: 60)
+        XCTAssertTrue(p.isCurrent(0))
+        p.inputDone(1_000)
+        XCTAssertFalse(p.isCurrent(1_000))
+        XCTAssertFalse(p.isCurrent(1_059))
+        XCTAssertTrue(p.isCurrent(1_060))
+        XCTAssertEqual(p.freshAfter, 1_060)
+    }
+
     func testIgnoresRepeatedStampsAndForgetsOldGenerations() {
         let p = Pictures(cap: 2)
         p.add(5, 1, 1, 1)

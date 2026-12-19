@@ -59,6 +59,11 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     }
 
     func frame() async throws -> RunnerClient.Frame {
+        guard let frame = try await frame(wanted: { _ in true }) else { throw Failure(errorDescription: "The screenshot couldn't be read") }
+        return frame
+    }
+
+    func frame(wanted: (Int64) -> Bool) async throws -> RunnerClient.Frame? {
         let asked = uptimeNs()
         var png = Data()
         try await call(on: pictures) { s, err, n in
@@ -72,6 +77,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
             return code
         }
         // Stamped with when it was asked for, so the picture is never older than it claims.
+        guard wanted(asked) else { return nil }
         guard let frame = ScreenPicture.decode(png, shortEdge: Self.shortEdge, captureNs: asked) else {
             throw Failure(errorDescription: "The screenshot couldn't be read")
         }

@@ -63,6 +63,7 @@ final class SkydiveController: ObservableObject {
     private var connectTask: Task<Void, Never>?
     private var captureTask: Task<Void, Never>?
     private var peer: SkydivePeer?
+    private var pictures: Pictures?
     private var session: SkydiveSession?
     private var hands: RunnerHands?
     private var control: ScreenControl?
@@ -222,6 +223,7 @@ final class SkydiveController: ObservableObject {
             var token = try await account.accessToken()
             try Task.checkCancellation()
             let pictures = Pictures()
+            self.pictures = pictures
             let peer = SkydivePeer(pictures: pictures, events: self)
             self.peer = peer
             let offer = try await peer.offer()
@@ -277,6 +279,7 @@ final class SkydiveController: ObservableObject {
         micMark = nil
         peer?.close()
         peer = nil
+        pictures = nil
         hands = nil
         control?.close()
         control = nil
@@ -291,7 +294,8 @@ final class SkydiveController: ObservableObject {
             var size: (Int, Int)?
             var failures = 0
             var awakeAt = uptimeNs()
-            while !Task.isCancelled, phase == .live, let peer {
+            var timed = Int64.min
+            while !Task.isCancelled, phase == .live, let peer, let pictures {
                 let started = uptimeNs()
                 if started - awakeAt > Self.stayAwakeEveryNs {
                     awakeAt = started
@@ -299,15 +303,25 @@ final class SkydiveController: ObservableObject {
                     Task { try? await client.stayAwake() }
                 }
                 do {
-                    let frame = try await client.frame()
+                    // A picture taken before the last input settled shows a screen that is gone: none is
+                    // started that early, and one already on its way is dropped unread.
+                    let settles = pictures.freshAfter
+                    if settles > started { try await Task.sleep(nanoseconds: UInt64(settles - started)) }
+                    let frame = try await client.frame(wanted: pictures.isCurrent)
                     if Task.isCancelled || phase != .live { break }
+                    failures = 0
+                    guard let frame else { continue }
                     if let size, size != (frame.width, frame.height) {
                         if let info = try? await client.info() { hands?.resize(width: info.width, height: info.height) }
                         session?.windowChanged()
                     }
                     size = (frame.width, frame.height)
                     peer.push(frame)
-                    failures = 0
+                    let input = pictures.freshAfter
+                    if input != timed, input > 0, frame.captureNs >= input {
+                        timed = input
+                        logger.debug("Picture \((uptimeNs() - input) / 1_000_000) ms after the last input settled")
+                    }
                 } catch is CancellationError {
                     break
                 } catch {

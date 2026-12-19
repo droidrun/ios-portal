@@ -67,6 +67,9 @@ final class Pictures {
         locked { list.last.flatMap { $0.generation == generationValue ? $0 : nil } }
     }
 
+    /// Whether a picture taken at `captureNs` shows the screen as the last input left it.
+    func isCurrent(_ captureNs: Int64) -> Bool { locked { captureNs >= freshAfterNs } }
+
     func isFresh(_ p: Picture) -> Bool {
         locked { p.generation == generationValue && p.captureNs >= freshAfterNs }
     }

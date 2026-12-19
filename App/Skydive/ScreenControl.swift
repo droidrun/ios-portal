@@ -7,6 +7,9 @@ protocol ScreenControl: AnyObject, Sendable {
     func info() async throws -> RunnerClient.Info
     /// The current screen, scaled to the picture size, as BGRA rows.
     func frame() async throws -> RunnerClient.Frame
+    /// As `frame()`, but nil for a picture `wanted` turns down, given when it was taken. It is asked
+    /// before the costly part of reading the picture, where there is one.
+    func frame(wanted: (Int64) -> Bool) async throws -> RunnerClient.Frame?
     /// One touch: down at the first point, through the rest, up at the last. Points are [x, y, seconds].
     func path(_ points: [[Double]]) async throws
     /// Whether a finger can stay down between calls. Without that a press is recorded and played back
@@ -32,6 +35,11 @@ extension ScreenControl {
     func touch(_ points: [[Double]], lift: Bool) async throws { throw RunnerClient.Failure.rejected("Not available here") }
     func pastes(_ text: String) -> Bool { false }
     func stayAwake() async throws {}
+
+    func frame(wanted: (Int64) -> Bool) async throws -> RunnerClient.Frame? {
+        let frame = try await frame()
+        return wanted(frame.captureNs) ? frame : nil
+    }
 }
 
 extension RunnerClient: ScreenControl {
