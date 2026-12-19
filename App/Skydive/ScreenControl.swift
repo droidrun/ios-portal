@@ -46,17 +46,23 @@ extension RunnerClient: ScreenControl {
         try await home()
         return true
     }
-    func close() {}
+    /// A runner the app started is stopped with the session; one started from a Mac stays for the next.
+    func close() {
+        #if !targetEnvironment(simulator)
+        OwnRunner.stop(self)
+        #endif
+    }
 }
 
 extension RunnerClient: ScreenCamera {}
 
 enum Control {
-    /// Direct control when this phone is set up for it, else the runner.
+    /// Direct control when this phone is set up for it, else the runner, started here if the phone can.
     @MainActor
-    static func pick() -> ScreenControl? {
+    static func pick() async throws -> ScreenControl? {
         #if !targetEnvironment(simulator)
-        if DirectControl.ready { return DirectControl() }
+        if direct { return DirectControl() }
+        if OwnRunner.ready { return try await OwnRunner.client() }
         #endif
         return RunnerClient.configured()
     }
@@ -65,7 +71,26 @@ enum Control {
         #if targetEnvironment(simulator)
         return false
         #else
-        return DirectControl.ready
+        return DirectControl.ready && !usesRunner
         #endif
     }
+
+    /// Whether the app starts the runner itself when a session begins.
+    static var ownRunner: Bool {
+        #if targetEnvironment(simulator)
+        return false
+        #else
+        return !direct && OwnRunner.ready
+        #endif
+    }
+
+    /// Development switch: launched with SKYDIVE_USE_RUNNER=1, a phone that could be controlled directly
+    /// uses the runner.
+    private static let usesRunner: Bool = {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["SKYDIVE_USE_RUNNER"] == "1"
+        #else
+        return false
+        #endif
+    }()
 }

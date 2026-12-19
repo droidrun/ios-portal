@@ -139,7 +139,10 @@ struct RunnerRow: View {
 
     private var text: String {
         switch skydive.runner {
-        case .ready: return skydive.direct ? "Controls this iPhone directly" : "Control runner connected"
+        case .ready:
+            if skydive.direct { return "Controls this iPhone directly" }
+            if skydive.ownRunner { return skydive.running ? "Its control runner is running" : "Starts its control runner when you talk" }
+            return "Control runner connected"
         case .checking: return "Looking for the control runner…"
         case .missing(let why): return why
         }

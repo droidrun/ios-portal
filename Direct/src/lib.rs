@@ -1,7 +1,9 @@
-//! Controls this iPhone through its own iOS 27 developer services, reached through a loopback VPN with a
-//! RemotePairing file: touches, keys and buttons, over one connection kept for the session.
+//! Controls this iPhone through its own developer services, reached through a loopback VPN with a
+//! RemotePairing file: on iOS 27 touches, keys and buttons, over one connection kept for the session; below
+//! that the control runner, started from here.
 
 pub mod link;
+pub mod runner;
 
 use link::Link;
 use std::ffi::{CStr, CString, c_char, c_void};
@@ -16,6 +18,7 @@ pub use link::RP_HOST;
 const OPEN_TIMEOUT: Duration = Duration::from_secs(20);
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 const RETRY_MAX: Duration = Duration::from_secs(10);
+const RUNNER_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub type NoteCallback = unsafe extern "C" fn(ctx: *mut c_void, text: *const c_char);
 
@@ -269,6 +272,90 @@ pub unsafe extern "C" fn sd_copy(s: *mut SdSession, text: *const c_char, err: *m
     unsafe { report(s.call(Job::Copy(text.to_owned())), err, err_len) }
 }
 
+/// A control runner this app started, kept running by the connection held here.
+pub struct SdRunner {
+    stop: Option<oneshot::Sender<()>>,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+
+/// Starts the control runner installed as `bundle_id`, from the phone itself, and returns once its test is
+/// running. `env` is the runner's extra environment as `KEY=VALUE` lines. The runner lives until
+/// `sd_runner_stop`. Null with the reason in `err` when it couldn't be started.
+///
+/// # Safety
+/// The strings are NUL-terminated; `err` points to `err_len` writable bytes or is null. Blocks for up to a
+/// minute: never call on the main thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sd_runner_start(
+    host: *const c_char,
+    pairing_path: *const c_char,
+    bundle_id: *const c_char,
+    env: *const c_char,
+    ios_major: u8,
+    err: *mut c_char,
+    err_len: usize,
+) -> *mut SdRunner {
+    let result = (|| {
+        let (Some(host), Some(path), Some(bundle_id)) = (unsafe { cstr(host) }, unsafe { cstr(pairing_path) }, unsafe { cstr(bundle_id) }) else {
+            return Err("bad arguments".to_string());
+        };
+        let host = host.parse::<IpAddr>().map_err(|e| format!("host: {e}"))?;
+        let (path, bundle_id) = (path.to_string(), bundle_id.to_string());
+        let env = variables(unsafe { cstr(env) }.unwrap_or(""));
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| format!("runtime: {e}"))?;
+        let (stop, stopped) = oneshot::channel();
+        let (started, starting) = std::sync::mpsc::channel();
+        // idevice's service futures aren't Send, so the runner's connection lives on its own thread.
+        let worker = std::thread::Builder::new()
+            .name("skydive-runner".into())
+            .spawn(move || {
+                rt.block_on(runner::serve(host, &path, &bundle_id, &env, ios_major, |result| { let _ = started.send(result); }, stopped));
+            })
+            .map_err(|e| format!("thread: {e}"))?;
+        let mut runner = SdRunner { stop: Some(stop), worker: Some(worker) };
+        match starting.recv_timeout(RUNNER_TIMEOUT) {
+            Ok(Ok(())) => Ok(runner),
+            Ok(Err(e)) => { runner.end(); Err(e) }
+            Err(_) => { runner.end(); Err("timed out starting the control runner".into()) }
+        }
+    })();
+    match result {
+        Ok(runner) => Box::into_raw(Box::new(runner)),
+        Err(e) => {
+            unsafe { report::<()>(Err(e), err, err_len) };
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// `KEY=VALUE` lines as pairs. A value may hold `=`; a line without one is left out.
+fn variables(lines: &str) -> Vec<(String, String)> {
+    lines.lines().filter_map(|line| line.split_once('=')).filter(|(key, _)| !key.is_empty()).map(|(k, v)| (k.to_string(), v.to_string())).collect()
+}
+
+impl SdRunner {
+    fn end(&mut self) {
+        if let Some(stop) = self.stop.take() {
+            let _ = stop.send(());
+        }
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+/// Lets go of a runner started with `sd_runner_start`: iOS ends it within half a minute if it still runs.
+///
+/// # Safety
+/// `r` comes from `sd_runner_start` and isn't used again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sd_runner_stop(r: *mut SdRunner) {
+    if r.is_null() {
+        return;
+    }
+    unsafe { Box::from_raw(r) }.end();
+}
+
 /// Closes the connection and frees the session. No callback runs after it returns.
 ///
 /// # Safety
@@ -284,4 +371,15 @@ pub unsafe extern "C" fn sd_close(s: *mut SdSession) {
         let _ = worker.join();
     }
     s.rt.shutdown_timeout(Duration::from_secs(1));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::variables;
+
+    #[test]
+    fn runner_variables_are_read_line_by_line() {
+        let pairs = variables("TOKEN=ab=cd\nPORT=6643\nnothing here\n=orphan\n");
+        assert_eq!(pairs, vec![("TOKEN".to_string(), "ab=cd".to_string()), ("PORT".to_string(), "6643".to_string())]);
+    }
 }

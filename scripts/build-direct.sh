@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../Direct"
 PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+../scripts/idevice.sh
 if ! command -v cargo >/dev/null; then
   echo "error: device builds need Rust (https://rustup.rs) with: rustup target add aarch64-apple-ios" >&2
   exit 1

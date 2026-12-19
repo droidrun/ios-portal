@@ -43,20 +43,14 @@ impl Dead {
     }
 }
 
-pub struct Link {
+/// The way in to the phone's developer services: the pairing, the tunnel it opens, and what the phone offers.
+pub struct Tunnel {
     _pairing: RemotePairingClient<RpPairingSocket<TcpStream>>,
-    adapter: AdapterHandle,
-    handshake: RsdHandshake,
-    touch: UniversalHidServiceClient<Box<dyn ReadWrite>>,
-    buttons: IndigoHidClient<Box<dyn ReadWrite>>,
-    /// Opened the first time a screenshot is taken.
-    screen: Option<ScreenCaptureServiceClient<Box<dyn ReadWrite>>>,
-    /// Opened the first time text is copied.
-    clipboard: Option<PasteboardServiceClient<Box<dyn ReadWrite>>>,
-    pub dead: Arc<Dead>,
+    pub adapter: AdapterHandle,
+    pub handshake: RsdHandshake,
 }
 
-impl Link {
+impl Tunnel {
     pub async fn open(host: IpAddr, rp_path: &str) -> Result<Self, String> {
         let mut file = RpPairingFile::read_from_file(rp_path).await.map_err(|e| format!("pairing file: {e:?}"))?;
         let stream = TcpStream::connect((host, RP_PORT)).await.map_err(|e| format!("pairing service: {e}"))?;
@@ -74,22 +68,40 @@ impl Link {
         adapter.set_mss(mtu.min(8192) - 60);
         let mut adapter = adapter.to_async_handle();
         let stream = adapter.connect(rsd_port).await.map_err(|e| format!("rsd: {e:?}"))?;
-        let mut handshake = RsdHandshake::new(stream).await.map_err(|e| format!("rsd handshake: {e:?}"))?;
+        let handshake = RsdHandshake::new(stream).await.map_err(|e| format!("rsd handshake: {e:?}"))?;
+        Ok(Self { _pairing: pairing, adapter, handshake })
+    }
+}
 
-        let touch = UniversalHidServiceClient::connect_rsd(&mut adapter, &mut handshake)
+pub struct Link {
+    tunnel: Tunnel,
+    touch: UniversalHidServiceClient<Box<dyn ReadWrite>>,
+    buttons: IndigoHidClient<Box<dyn ReadWrite>>,
+    /// Opened the first time a screenshot is taken.
+    screen: Option<ScreenCaptureServiceClient<Box<dyn ReadWrite>>>,
+    /// Opened the first time text is copied.
+    clipboard: Option<PasteboardServiceClient<Box<dyn ReadWrite>>>,
+    pub dead: Arc<Dead>,
+}
+
+impl Link {
+    pub async fn open(host: IpAddr, rp_path: &str) -> Result<Self, String> {
+        let mut tunnel = Tunnel::open(host, rp_path).await?;
+        let (adapter, handshake) = (&mut tunnel.adapter, &mut tunnel.handshake);
+        let touch = UniversalHidServiceClient::connect_rsd(adapter, handshake)
             .await
             .map_err(|e| format!("touch service: {e:?}"))?;
-        let buttons = IndigoHidClient::connect_rsd(&mut adapter, &mut handshake)
+        let buttons = IndigoHidClient::connect_rsd(adapter, handshake)
             .await
             .map_err(|e| format!("button service: {e:?}"))?;
         let dead = Arc::new(Dead::default());
-        Ok(Self { _pairing: pairing, adapter, handshake, touch, buttons, screen: None, clipboard: None, dead })
+        Ok(Self { tunnel, touch, buttons, screen: None, clipboard: None, dead })
     }
 
     /// The screen as a PNG, the only format the service gives.
     pub async fn screenshot(&mut self) -> Result<Vec<u8>, String> {
         if self.screen.is_none() {
-            let client = ScreenCaptureServiceClient::connect_rsd(&mut self.adapter, &mut self.handshake)
+            let client = ScreenCaptureServiceClient::connect_rsd(&mut self.tunnel.adapter, &mut self.tunnel.handshake)
                 .await
                 .map_err(|e| format!("screenshot service: {e:?}"))?;
             self.screen = Some(client);
@@ -150,7 +162,7 @@ impl Link {
     pub async fn copy(&mut self, text: &str) -> Result<(), String> {
         let result = tokio::time::timeout(COPY_TIMEOUT, async {
             if self.clipboard.is_none() {
-                let client = PasteboardServiceClient::connect_rsd(&mut self.adapter, &mut self.handshake)
+                let client = PasteboardServiceClient::connect_rsd(&mut self.tunnel.adapter, &mut self.tunnel.handshake)
                     .await
                     .map_err(|e| format!("clipboard service: {e:?}"))?;
                 self.clipboard = Some(client);
@@ -169,7 +181,7 @@ impl Link {
 
     /// The names of the services the phone offers.
     pub fn services(&self) -> Vec<String> {
-        let mut names: Vec<String> = self.handshake.services.keys().cloned().collect();
+        let mut names: Vec<String> = self.tunnel.handshake.services.keys().cloned().collect();
         names.sort();
         names
     }

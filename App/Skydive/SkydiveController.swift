@@ -37,6 +37,8 @@ final class SkydiveController: ObservableObject {
     @Published private(set) var runner: RunnerState = .checking
     /// The phone is set up to be controlled without the runner.
     @Published private(set) var direct = false
+    /// Whether the app starts the control runner itself when a session begins.
+    @Published private(set) var ownRunner = false
     @Published private(set) var muted = false
     @Published private(set) var label: String?
     /// A session is waiting for the user to start sharing the screen.
@@ -111,6 +113,7 @@ final class SkydiveController: ObservableObject {
         #endif
         #if DEBUG && !targetEnvironment(simulator)
         DirectSelfCheck.runIfAsked()
+        RunnerSelfCheck.runIfAsked()
         #endif
         Task { await checkRunner() }
     }
@@ -153,6 +156,11 @@ final class SkydiveController: ObservableObject {
     func checkRunner() async {
         direct = Control.direct
         if direct {
+            runner = .ready
+            return
+        }
+        ownRunner = Control.ownRunner
+        if ownRunner {
             runner = .ready
             return
         }
@@ -244,7 +252,7 @@ final class SkydiveController: ObservableObject {
             guard await AVAudioApplication.requestRecordPermission() else {
                 return finish("Skydive needs the microphone to hear you", accessDenied: false)
             }
-            guard let client = Control.pick() else {
+            guard let client = try await Control.pick() else {
                 runner = .missing("Start the control runner from your Mac")
                 return finish("Start the control runner from your Mac first", accessDenied: false)
             }

@@ -2,5 +2,6 @@ build/
 *.xcuserstate
 xcuserdata/
 Direct/target/
+Direct/vendor/
 *.plist.local
 direct-pairing.plist

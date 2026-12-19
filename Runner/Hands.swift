@@ -3,13 +3,18 @@ import UIKit
 import XCTest
 
 /// The runner's HTTP routes: screen size, screenshots, touches, typing, keys and the home button.
-/// Every request needs the token the runner handed to the app when it launched it.
+/// Every request needs the token the runner and the app share.
 final class Hands: @unchecked Sendable {
     let token: String
+    /// Whether the app started this runner itself. It then also stops it.
+    private let own: Bool
+    private let stop: () -> Void
     private let scaling = DispatchQueue(label: "skydive-frames")
 
-    init(token: String) {
+    init(token: String, own: Bool, stop: @escaping () -> Void) {
         self.token = token
+        self.own = own
+        self.stop = stop
     }
 
     /// One token per install of the runner, so the app keeps working across runner restarts.
@@ -28,7 +33,7 @@ final class Hands: @unchecked Sendable {
         let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
         switch (request.method, request.path) {
         case ("GET", "/info"):
-            DispatchQueue.main.async { reply(.json(Self.info())) }
+            DispatchQueue.main.async { reply(.json(Self.info().merging(["own": self.own]) { $1 })) }
         case ("GET", "/frame"):
             DispatchQueue.main.async { self.frame(reply) }
         case ("POST", "/path"):
@@ -46,6 +51,9 @@ final class Hands: @unchecked Sendable {
                 XCUIDevice.shared.press(.home)
                 reply(.json(["ok": true]))
             }
+        case ("POST", "/stop"):
+            reply(.json(["ok": true]))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.stop() }
         default:
             reply(.text(404, "Not found"))
         }

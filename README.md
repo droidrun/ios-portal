@@ -8,14 +8,16 @@ iOS doesn't let an app see or touch other apps, so Skydive comes in two parts:
 
 - **The app** (`App/`): sign-in with ChatGPT, the voice session (WebRTC: microphone, ChatGPT's voice, the
   screen as H.264 video, commands over a data channel) and the session logic, ported from the Android Portal.
-- **The control runner** (`Runner/`): an XCTest UI-test bundle, started from a Mac with Xcode, that takes
-  screenshots and synthesizes touches and typing for the app, the way WebDriverAgent does. It listens on
-  `127.0.0.1:6643` only, and answers only the app, which it gives a token when it launches it.
+- **The control runner** (`Runner/`): an XCTest UI-test bundle that takes screenshots and synthesizes
+  touches and typing for the app, the way WebDriverAgent does. A Mac with Xcode starts it, or on a paired
+  phone the app does. It listens on `127.0.0.1:6643` only, and answers only the app, with which it shares
+  a token.
 
 The runner is a plain screen-and-input service, so another voice or vision model can drive the phone through it too.
 
-On iOS 27 and later an iPhone can also do without the runner: after a one-time setup from a Mac, the app
-controls the phone by itself. See [Without the runner](#without-the-runner-ios-27).
+After a one-time pairing from a Mac the app needs no Mac again. On iOS 27 and later it then controls the
+phone by itself, with no runner: see [Without the runner](#without-the-runner-ios-27). Below iOS 27 it
+[starts the runner itself](#the-runner-without-a-mac).
 
 ## Run it on a Simulator
 
@@ -70,6 +72,19 @@ The app and its screen-sharing extension also share an app group, `group.<bundle
 your team by itself. If `xcodebuild` says **No Accounts** although Xcode is signed in, pick your team for
 each target in Xcode and build there once: the command line then finds the profiles Xcode made.
 
+### The runner without a Mac
+
+Once the phone is paired (`scripts/pair.sh`, described below), the app starts the runner itself. When a
+session begins it reaches the phone's own test service through its on-phone VPN and the pairing file, and
+has it launch the installed runner the way Xcode does from a Mac. That takes about a second, and the card
+says **Starts its control runner when you talk**. iOS ends a runner about half a minute after whoever
+started it lets go, so the app holds the connection, and the VPN, for the whole session; when the session
+ends the runner stops and "Automation Running" goes with it.
+
+This has run on iOS 27.2 only, where a development switch makes a phone that could be controlled directly
+use the runner (see [Develop](#develop)). It hasn't been tried on iOS 26 or older, where pairing and the
+tunnel may work differently.
+
 ## Without the runner (iOS 27)
 
 iOS 27 has developer services that send touches and keys and stream the screen. Xcode's Device Hub uses them
@@ -92,7 +107,7 @@ The phone asks you to trust the Mac; the script then copies a pairing file into 
 asks to add a VPN configuration, and every session asks to share the screen. After that the app shows
 **Controls this iPhone directly** and needs no Mac.
 The runner is still used on the Simulator, on iOS below 27, and when no
-pairing file is there.
+pairing file is there. A paired phone below iOS 27 starts it by itself.
 
 The pairing file gives control of the phone to whoever holds it. It stays inside the app, out of backups, and
 `scripts/pair.sh` deletes its own copy. Delete the app to remove it.
@@ -115,7 +130,7 @@ What to know:
   nothing when they come from these services, so Skydive presses the Home button instead: once for home,
   twice for the app switcher.
 
-`Direct/target/release/skydive-probe`, built with `cargo build --release` in `Direct/`, checks a phone from a
+`Direct/target/release/skydive-probe`, built with `cargo build --release` in `Direct/`, checks a paired phone from a
 Mac over the network with a pairing file: it runs input steps and takes screenshots.
 
 ## Home, back and the app switcher
@@ -137,9 +152,11 @@ away, as you would. Locking the phone isn't offered: it would end the session.
 
 ## Limits
 
-- Without direct control the runner has to be started from a Mac each time. There is no App Store build.
+- On a phone that isn't paired the runner has to be started from a Mac each time. There is no App Store
+  build.
 - While the runner runs, iOS shows "Automation Running" on screen. Apps can't hide it; it goes away when
-  the runner stops (`Ctrl-C`, or hold both volume buttons on the phone).
+  the runner stops: with the session if the app started it, else with `Ctrl-C` on the Mac or by holding
+  both volume buttons on the phone.
 - No drawing on screen: iOS can't draw over other apps, so the session doesn't offer it to ChatGPT, and
   refuses the lines and boxes it sends anyway. Text it places on screen is read aloud instead.
 - With direct control the phone stays awake while a session runs. If you lock it yourself, or with the
@@ -162,12 +179,21 @@ xcodebuild test -project Skydive.xcodeproj -scheme Skydive -destination "platfor
 ```
 
 The unit tests cover the session logic, key parsing, system actions, picture stamps, signaling, the direct
-backend's key map, and the frames of a shared screen. `cargo test --lib` in `Direct/` covers how finger paths
-are smoothed.
+backend's key map, and the frames of a shared screen. `cargo test --lib` in `Direct/`, after
+`scripts/idevice.sh`, covers how finger paths are smoothed.
 
 A debug build launched with `SKYDIVE_DIRECT_CHECK=1` checks direct control on the phone: it goes home, opens
 search, types and clears, opens the app switcher and Control Center, and notes how each step went and how
 loud the microphone was in the app's `Documents/direct-check.txt`.
+
+Launched with `SKYDIVE_USE_RUNNER=1`, a debug build uses the runner on a phone that could be controlled
+directly. With `SKYDIVE_RUNNER_CHECK=1` as well it checks the runner it starts itself: it takes pictures
+through it, the second after 40 seconds, goes home, swipes, and stops it, with notes in
+`Documents/runner-check.txt`.
+
+`scripts/idevice.sh`, which the build runs, fetches idevice at the commit the library builds against into
+`Direct/vendor` and applies `Direct/idevice.patch`: upstream starts a test runner only over a connection
+it opens itself, and the patch lets it use the tunnel the app already has.
 
 Don't judge speed or smoothness while a log stream from a Mac (Console, `idevicesyslog`) is attached to the
 phone: the stream alone keeps more than one of its cores busy and makes its animations stutter.

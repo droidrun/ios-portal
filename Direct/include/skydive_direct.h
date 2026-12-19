@@ -20,3 +20,10 @@ int32_t sd_key(SdSession *s, uint16_t usage, bool down, char *err, size_t err_le
 // Pressed and let go, `times` in a row.
 int32_t sd_button(SdSession *s, uint16_t page, uint16_t usage, uint32_t times, char *err, size_t err_len);
 void sd_close(SdSession *s);
+typedef struct SdRunner SdRunner;
+/// Starts the installed control runner `bundle_id` from the phone itself and returns once its test is running;
+/// null with the reason in `err` otherwise. `env` is its extra environment as KEY=VALUE lines. Blocks for up
+/// to a minute. The runner lives until sd_runner_stop.
+SdRunner *sd_runner_start(const char *host, const char *pairing_path, const char *bundle_id, const char *env,
+                          uint8_t ios_major, char *err, size_t err_len);
+void sd_runner_stop(SdRunner *r);
