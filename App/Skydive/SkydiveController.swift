@@ -182,7 +182,7 @@ final class SkydiveController: ObservableObject {
         // user shares the screen with it.
         if Control.direct {
             guard feed.start({ [weak self] on in onMain { self?.sharingChanged(on) } }) else {
-                return finish("This build of Skydive can't receive the screen", accessDenied: false)
+                return finish("This build can't receive the screen", accessDenied: false)
             }
             video = true
             needsSharing = true

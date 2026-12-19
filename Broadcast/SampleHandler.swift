@@ -23,14 +23,14 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         work.async { [self] in
-            guard let path = ScreenFrames.socketPath else { return finish("this build of Skydive can't receive the screen.") }
+            guard let path = ScreenFrames.socketPath else { return finish("this build can't receive the screen.") }
             // The app listens from the moment it shows the Start Sharing sheet.
             for _ in 0..<15 {
                 fd = ScreenFrames.connect(to: path)
                 if fd >= 0 || lock.withLock({ over }) { break }
                 usleep(200_000)
             }
-            guard fd >= 0 else { return finish("no session is running. Tap Talk to ChatGPT in Skydive first.") }
+            guard fd >= 0 else { return finish("no session is running. Tap Talk to ChatGPT in iOS Portal first.") }
             let socket = fd
             Thread.detachNewThread { [weak self] in
                 // The app sends nothing: this returns when it closes its end.
@@ -123,7 +123,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     }
 
     /// Ends the sharing, which iOS only lets an extension do as a failure. It shows `why` after
-    /// "Live Broadcast to Skydive has stopped due to:".
+    /// "Live Broadcast to iOS Portal has stopped due to:".
     private func finish(_ why: String) {
         let first = lock.withLock { () -> Bool in
             defer {

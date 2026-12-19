@@ -25,14 +25,15 @@ Needs Xcode 16 or newer, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) o
 scripts/simulator.sh "iPhone 17 Pro"
 ```
 
-This builds the app and the runner, starts the runner on that Simulator and opens Skydive. Keep it running:
+This builds the app and the runner, starts the runner on that Simulator and opens the app, which the
+phone lists as **iOS Portal**. Keep it running:
 `Ctrl-C` stops the runner. Then in the app:
 
 1. Tap **Sign in with ChatGPT** and sign in with an account that has Skydive.
-2. Tap **Talk to ChatGPT** and allow the microphone. Skydive goes to the home screen and listens.
+2. Tap **Talk to ChatGPT** and allow the microphone. The app goes to the home screen and listens.
 3. Say what you want done, for example "open Calculator and work out 12 times 34".
 
-The card shows what ChatGPT is doing, and its replies are read aloud. Come back to Skydive to stop, or to
+The card shows what ChatGPT is doing, and its replies are read aloud. Come back to the app to stop, or to
 turn the microphone off. A session ends after 30 minutes, when ChatGPT hangs up, or when the runner stops.
 
 English replies are spoken by [Phonon](https://huggingface.co/litert-community/phonon-31m-en) on the device,
@@ -48,7 +49,7 @@ words after a pause. Taps after a pause, as between moves in a game, and noise i
 On an iPhone with a Dynamic Island each reply also opens the island for a few seconds, so you can read it
 over the app in front. Turn it off with **Show replies in the Dynamic Island** in the options. The Lock
 Screen only says that a session is running. The first time, iOS asks there whether to allow Live Activities
-from Skydive: allow it to keep the replies in the island.
+from iOS Portal: allow it to keep the replies in the island.
 
 ## Run it on an iPhone or iPad
 
@@ -75,18 +76,18 @@ so the app brings up a small VPN that never leaves the phone (`Tunnel/`): it sen
 `10.7.0.1` straight back. Through it the app pairs with the phone's RemotePairing service, opens a tunnel, and
 drives the touch and keyboard services (`Direct/`, Rust, on [idevice](https://github.com/jkcoxson/idevice)).
 
-ChatGPT sees the screen as video you share with Skydive, the way a video call shares it. When a session
+ChatGPT sees the screen as video you share with the app, the way a video call shares it. When a session
 starts iOS shows its Screen Sharing sheet: tap **Start Sharing**. A broadcast extension (`Broadcast/`) then
 passes the screen to the app, up to 30 frames a second, through a folder the two share.
 
-Set up once, with the phone connected and unlocked, and Skydive installed:
+Set up once, with the phone connected and unlocked, and the app installed:
 
 ```sh
 scripts/pair.sh <device udid>
 ```
 
 The phone asks you to trust the Mac; the script then copies a pairing file into the app. The first session
-asks to add a VPN configuration, and every session asks to share the screen. After that Skydive shows
+asks to add a VPN configuration, and every session asks to share the screen. After that the app shows
 **Controls this iPhone directly** and needs no Mac.
 The runner is still used on the Simulator, on iOS below 27, and when no
 pairing file is there.
@@ -97,14 +98,14 @@ The pairing file gives control of the phone to whoever holds it. It stays inside
 What to know:
 
 - The VPN is on only during a session, and shows the VPN icon. iOS runs one VPN at a time, so another VPN
-  app is switched off while Skydive runs.
+  app is switched off while a session runs.
 - Typing presses keys as a US hardware keyboard would, Option combinations included: English letters,
   digits, symbols, and accented letters such as é, ü, ñ and ç. Text in other scripts, and emoji, goes in
   from the clipboard instead: it replaces what you had copied, and iOS asks whether to allow the paste
   unless the app being typed into has Paste from Other Apps set to Allow in Settings.
 - The screen is shared only during a session, and iOS shows its red recording mark meanwhile. A session
   that isn't given the screen within a minute ends, and one whose sharing you stop ends with it. When a
-  session ends, iOS says that the broadcast to Skydive has stopped: that notice is its own and can't be
+  session ends, iOS says that the broadcast to iOS Portal has stopped: that notice is its own and can't be
   turned off.
 - The developer services can show the screen too, but not well enough: a screenshot takes most of a
   second, and while they stream video iOS silences every app's microphone, as it does for iPhone Mirroring.

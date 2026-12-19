@@ -14,4 +14,4 @@ chmod 700 "$dir"
 Direct/target/release/skydive-pair "$udid" "$dir/direct-pairing.plist"
 xcrun devicectl device copy to --device "$udid" --domain-type appDataContainer --domain-identifier "$bundle" \
   --source "$dir/direct-pairing.plist" --destination Documents/direct-pairing.plist
-echo "Done. Open Skydive: it now controls this iPhone directly."
+echo "Done. Open iOS Portal: it now controls this iPhone directly."

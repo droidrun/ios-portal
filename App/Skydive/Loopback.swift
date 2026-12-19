@@ -29,7 +29,7 @@ enum Loopback {
         proto.providerBundleIdentifier = (Bundle.main.bundleIdentifier ?? "com.mobilerun.skydive") + ".tunnel"
         proto.serverAddress = "This iPhone"
         manager.protocolConfiguration = proto
-        manager.localizedDescription = "Skydive"
+        manager.localizedDescription = "iOS Portal"
         manager.isEnabled = true
         do {
             try await manager.saveToPreferences()

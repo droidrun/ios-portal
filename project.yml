@@ -38,7 +38,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Skydive
+        CFBundleDisplayName: iOS Portal
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
@@ -78,7 +78,7 @@ targets:
     info:
       path: Tunnel/Info.plist
       properties:
-        CFBundleDisplayName: Skydive
+        CFBundleDisplayName: iOS Portal
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -97,7 +97,7 @@ targets:
     info:
       path: Island/Info.plist
       properties:
-        CFBundleDisplayName: Skydive
+        CFBundleDisplayName: iOS Portal
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -114,7 +114,7 @@ targets:
     info:
       path: Broadcast/Info.plist
       properties:
-        CFBundleDisplayName: Skydive
+        CFBundleDisplayName: iOS Portal
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         SkydiveGroup: group.$(SKYDIVE_BUNDLE_ID)
