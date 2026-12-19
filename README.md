@@ -107,8 +107,7 @@ What to know:
   unless the app being typed into has Paste from Other Apps set to Allow in Settings.
 - The screen is shared only during a session, and iOS shows its red recording mark meanwhile. A session
   that isn't given the screen within a minute ends, and one whose sharing you stop ends with it. When a
-  session ends, iOS says that the broadcast to iOS Portal has stopped: that notice is its own and can't be
-  turned off.
+  session ends the sharing ends with it, and the recording mark goes out about five seconds later.
 - The developer services can show the screen too, but not well enough: a screenshot takes most of a
   second, and while they stream video iOS silences every app's microphone, as it does for iPhone Mirroring.
 - Developer Mode must stay on.

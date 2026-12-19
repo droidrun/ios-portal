@@ -36,7 +36,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 // The app sends nothing: this returns when it closes its end.
                 var byte: UInt8 = 0
                 while read(socket, &byte, 1) > 0 {}
-                self?.finish("the session ended.")
+                self?.finish(nil)
             }
         }
     }
@@ -78,7 +78,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             waiting = nil
             lock.unlock()
             sentNs = Int64(clock_gettime_nsec_np(CLOCK_UPTIME_RAW))
-            if !send(next.image, next.captureNs) { return finish("the session ended.") }
+            if !send(next.image, next.captureNs) { return finish(nil) }
         }
     }
 
@@ -122,9 +122,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
         fd = -1
     }
 
-    /// Ends the sharing, which iOS only lets an extension do as a failure. It shows `why` after
-    /// "Live Broadcast to iOS Portal has stopped due to:".
-    private func finish(_ why: String) {
+    /// Ends the sharing. With a reason, iOS shows it after "Live Broadcast to iOS Portal has stopped due to:".
+    /// A session that simply ended gives none, so nothing that looks like a failure comes up.
+    private func finish(_ why: String?) {
         let first = lock.withLock { () -> Bool in
             defer {
                 over = true
@@ -134,6 +134,11 @@ final class SampleHandler: RPBroadcastSampleHandler {
         }
         guard first else { return }
         work.async { [self] in hangUp() }
+        guard let why else {
+            // With no error iOS ends the sharing without its alert, about 5 s later. Swift can't pass none directly.
+            perform(#selector(finishBroadcastWithError(_:)), with: nil)
+            return
+        }
         finishBroadcastWithError(NSError(domain: "com.mobilerun.skydive", code: 1, userInfo: [NSLocalizedFailureReasonErrorKey: why]))
     }
 }
