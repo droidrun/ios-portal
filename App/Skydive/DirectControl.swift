@@ -5,6 +5,8 @@ import UIKit
 
 /// Controls this phone through its own iOS 27 developer services, with no runner and no Mac: the app reaches
 /// them through its loopback VPN with a pairing file made once from a Mac (scripts/pair.sh).
+/// The screen comes as screenshots. The services can stream it as video too, but while that stream runs iOS
+/// silences every app's microphone, as it does for iPhone Mirroring.
 final class DirectControl: ScreenControl, @unchecked Sendable {
     struct Failure: LocalizedError {
         let errorDescription: String?
@@ -19,27 +21,19 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     }
 
     private static let shortEdge = 540
-    private static let staleNs: Int64 = 3_000_000_000
     private static let logger = Logger(subsystem: "com.mobilerun.skydive", category: "direct")
 
     let lostMessage = "Lost control of the screen"
     private let work = DispatchQueue(label: "com.mobilerun.skydive.direct")
-    private let decoder = ScreenDecoder()
     private let points: CGSize
-    private let pixels: CGSize
     private var session: OpaquePointer?
     private var opened = false
 
     @MainActor
     init() {
         points = UIScreen.main.bounds.size
-        pixels = UIScreen.main.nativeBounds.size
         try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
                                                ofItemAtPath: Self.pairingFile.path)
-        decoder.onBroken = { [weak self] in
-            Self.logger.notice("Screen decoder reset; restarting the stream")
-            Task { try? await self?.call { s, err, n in sd_refresh(s, err, n) } }
-        }
         var file = Self.pairingFile
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
@@ -56,11 +50,23 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     }
 
     func frame() async throws -> RunnerClient.Frame {
-        for _ in 0..<20 {
-            if let frame = decoder.frame(crop: pixels, shortEdge: Self.shortEdge, maxAgeNs: Self.staleNs) { return frame }
-            try await Task.sleep(nanoseconds: 100_000_000)
+        let asked = uptimeNs()
+        var png = Data()
+        try await call { s, err, n in
+            var image: UnsafeMutablePointer<UInt8>?
+            var length = 0
+            let code = sd_screenshot(s, &image, &length, err, n)
+            if code == 0, let image {
+                png = Data(bytes: image, count: length)
+                sd_free(image, length)
+            }
+            return code
         }
-        throw Failure(errorDescription: "The screen stream stopped")
+        // Stamped with when it was asked for, so the picture is never older than it claims.
+        guard let frame = ScreenPicture.decode(png, shortEdge: Self.shortEdge, captureNs: asked) else {
+            throw Failure(errorDescription: "The screenshot couldn't be read")
+        }
+        return frame
     }
 
     func path(_ points: [[Double]]) async throws {
@@ -127,16 +133,13 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
             work.async { [self] in
                 if session == nil {
-                    session = sd_open(Loopback.address, Self.pairingFile.path, Unmanaged.passUnretained(self).toOpaque(), { ctx, data, len in
-                        guard let ctx, let data, len > 0 else { return }
-                        Unmanaged<DirectControl>.fromOpaque(ctx).takeUnretainedValue().decoder.push(Data(bytes: data, count: len))
-                    }, { _, text in
+                    session = sd_open(Loopback.address, Self.pairingFile.path, nil, { _, text in
                         guard let text else { return }
                         DirectControl.logger.notice("\(String(cString: text), privacy: .public)")
                     })
                 }
                 guard let session else { return c.resume(throwing: Failure(errorDescription: "Direct control couldn't start")) }
-                var err = [CChar](repeating: 0, count: 256)
+                var err = [CChar](repeating: 0, count: 1024)
                 if sd_connect(session, &err, err.count) == 0 {
                     opened = true
                     c.resume()

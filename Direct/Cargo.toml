@@ -20,7 +20,6 @@ idevice = { git = "https://github.com/jkcoxson/idevice", rev = "49e95846aede47a8
   "ring", "rsd", "core_device", "core_device_proxy", "display_stream", "tunnel_tcp_stack", "tcp", "remote_pairing", "usbmuxd",
 ] }
 tokio = { version = "1.43", features = ["rt-multi-thread", "time", "macros", "net", "sync"] }
-uuid = { version = "1", features = ["v4"] }
 
 [profile.release]
 opt-level = 3

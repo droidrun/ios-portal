@@ -6,12 +6,13 @@
 
 typedef struct SdSession SdSession;
 typedef struct { uint16_t x; uint16_t y; uint32_t at_ms; } SdPoint;
-typedef void (*SdFrameCallback)(void *ctx, const uint8_t *data, size_t len);
 typedef void (*SdNoteCallback)(void *ctx, const char *text);
 
-SdSession *sd_open(const char *host, const char *pairing_path, void *ctx, SdFrameCallback on_frame, SdNoteCallback on_note);
+SdSession *sd_open(const char *host, const char *pairing_path, void *ctx, SdNoteCallback on_note);
 int32_t sd_connect(SdSession *s, char *err, size_t err_len);
-int32_t sd_refresh(SdSession *s, char *err, size_t err_len);
+// A JPEG of the screen; free it with sd_free.
+int32_t sd_screenshot(SdSession *s, uint8_t **image, size_t *len, char *err, size_t err_len);
+void sd_free(uint8_t *image, size_t len);
 int32_t sd_touch(SdSession *s, bool touching, uint16_t x, uint16_t y, char *err, size_t err_len);
 int32_t sd_stroke(SdSession *s, const SdPoint *points, size_t count, char *err, size_t err_len);
 int32_t sd_key(SdSession *s, uint16_t usage, bool down, char *err, size_t err_len);

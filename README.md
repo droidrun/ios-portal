@@ -63,7 +63,7 @@ iOS 27 has developer services that send touches and keys and stream the screen. 
 from a Mac; Skydive uses them from the phone itself. They refuse connections from the phone's own addresses,
 so the app brings up a small VPN that never leaves the phone (`Tunnel/`): it sends anything addressed to
 `10.7.0.1` straight back. Through it the app pairs with the phone's RemotePairing service, opens a tunnel, and
-drives the touch, keyboard and screen services (`Direct/`, Rust, on [idevice](https://github.com/jkcoxson/idevice)).
+drives the touch, keyboard and screenshot services (`Direct/`, Rust, on [idevice](https://github.com/jkcoxson/idevice)).
 
 Set up once, with the phone connected and unlocked, and Skydive installed:
 
@@ -85,12 +85,14 @@ What to know:
   app is switched off while Skydive runs.
 - Typing presses keys as a US hardware keyboard would: English letters, digits and symbols. Other text is
   refused.
-- The screen comes as HEVC video and is decoded on the phone. iOS resets the decoder when Skydive leaves the
-  screen, so the stream restarts once at the start of a session (about a second).
+- The screen comes as screenshots, one or two a second on a busy screen and up to five on a plain one, so
+  ChatGPT sees changes later than with the runner. The services can stream video, but while that stream runs
+  iOS silences every app's microphone, as it does for iPhone Mirroring, and it won't start the stream while a
+  microphone is in use.
 - Developer Mode must stay on.
 
 `Direct/target/release/skydive-probe`, built with `cargo build --release` in `Direct/`, checks a phone from a
-Mac over the network with a pairing file: it saves the screen stream and runs input steps.
+Mac over the network with a pairing file: it runs input steps and takes screenshots.
 
 ## Limits
 
@@ -111,7 +113,8 @@ xcodebuild test -project Skydive.xcodeproj -scheme Skydive -destination "platfor
 ```
 
 The unit tests cover the session logic, key parsing, picture stamps, signaling, and the direct backend's key
-map and stream parsing. `cargo test` in `Direct/` covers how screen pictures are put together.
+map and screenshot decoding.
 
 A debug build launched with `SKYDIVE_DIRECT_CHECK=1` checks direct control on the phone: it goes home, opens
-search, types and clears, and saves what the screen showed to the app's `Documents/direct-check*`.
+search, types and clears, and saves what the screen showed and how loud the microphone was to the app's
+`Documents/direct-check*`.
