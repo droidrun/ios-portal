@@ -47,6 +47,15 @@ final class RunnerHandsTests: XCTestCase {
         return await withCheckedContinuation { c in hands.touchUp { c.resume(returning: $0) } }
     }
 
+    func testInputAskedForBeforeAnInterruptionNeverReachesTheScreen() async {
+        let outcome: Outcome = await withCheckedContinuation { c in
+            hands.tap(100, 200, holdMs: 50) { c.resume(returning: $0) }
+            hands.interrupted()
+        }
+        XCTAssertEqual(outcome, .refused)
+        XCTAssertEqual(fake.calls, [])
+    }
+
     func testQuittingAnAppGoesHome() async {
         let quit = await press("cmd+q")
         let hide = await press("cmd+h")

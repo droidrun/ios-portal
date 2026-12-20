@@ -175,9 +175,11 @@ final class RunnerHands: SkydiveDevice {
     }
 
     private func run(_ done: @escaping (Outcome) -> Void, _ work: @escaping @MainActor (ScreenControl) async throws -> Void) {
-        let client = client
+        let (client, at) = (client, turn)
         Task { @MainActor in
             do {
+                // Interrupted before it got to start: it must not reach the screen.
+                if turn != at { throw CancellationError() }
                 try await work(client)
                 done(.done)
             } catch RunnerClient.Failure.rejected {

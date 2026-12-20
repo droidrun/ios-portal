@@ -14,6 +14,8 @@ enum OwnRunner {
     private static let work = DispatchQueue(label: "com.mobilerun.portal.runner")
     /// The hold on the runner this app started. Only read and set on `work`.
     private static var held: OpaquePointer?
+    /// The last stop. The next start waits for it: a runner that was told to stop answers for a moment more.
+    private static let ending = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
 
     /// Whether this phone was paired, which is what starting the runner here takes.
     static var ready: Bool { FileManager.default.fileExists(atPath: DirectControl.pairingFile.path) }
@@ -23,6 +25,7 @@ enum OwnRunner {
     /// The runner, started first if none is serving.
     static func client() async throws -> RunnerClient {
         let client = RunnerClient.own()
+        await ending.withLock { $0 }?.value
         // A runner this app started and no longer holds, after the app was killed, is about to be ended by
         // iOS: a new one takes its place.
         if let info = try? await client.info(), await holding() || !info.own { return client }
@@ -39,16 +42,25 @@ enum OwnRunner {
             }
             throw Failure(errorDescription: "The control runner started but doesn't answer")
         } catch {
-            release()
+            await release()
             throw error
         }
     }
 
     /// Ends the runner this app started and lets go of it. A runner started from a Mac isn't touched.
     static func stop(_ client: RunnerClient) {
-        Task {
-            if let info = try? await client.info(), info.own { try? await client.stop() }
-            release()
+        ending.withLock { last in
+            last = Task { [last] in
+                await last?.value
+                if let info = try? await client.info(), info.own {
+                    try? await client.stop()
+                    for _ in 0..<20 {
+                        guard (try? await client.info()) != nil else { break }
+                        try? await Task.sleep(nanoseconds: 50_000_000)
+                    }
+                }
+                await release()
+            }
         }
     }
 
@@ -74,12 +86,16 @@ enum OwnRunner {
         await withCheckedContinuation { c in work.async { c.resume(returning: held != nil) } }
     }
 
-    private static func release() {
-        work.async {
-            guard let runner = held else { return }
-            held = nil
-            sd_runner_stop(runner)
-            Loopback.stop()
+    private static func release() async {
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            work.async {
+                if let runner = held {
+                    held = nil
+                    sd_runner_stop(runner)
+                    Loopback.stop()
+                }
+                c.resume()
+            }
         }
     }
 }

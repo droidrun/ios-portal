@@ -78,6 +78,10 @@ final class SkydiveController: ObservableObject {
     private let shown = SpokenReplies()
     private var signInTask: Task<Void, Never>?
     private var connectTask: Task<Void, Never>?
+    /// Goes up with every attempt to connect and every end, so an attempt that was stopped can tell.
+    private var attempt = 0
+    /// The latest attempt. The next one starts once it has let go of what it took.
+    private var lastConnect: Task<Void, Never>?
     private var captureTask: Task<Void, Never>?
     private var videoTask: Task<Void, Never>?
     private let feed = ScreenFeed()
@@ -197,7 +201,14 @@ final class SkydiveController: ObservableObject {
                 self.finish("Start sharing the screen so ChatGPT can see it", accessDenied: false)
             })
         }
-        connectTask = Task { await connect() }
+        attempt += 1
+        let (mine, before) = (attempt, lastConnect)
+        let task = Task {
+            await before?.value
+            await connect(mine)
+        }
+        connectTask = task
+        lastConnect = task
     }
 
     /// Shows the Start Sharing sheet again, for a user who closed it.
@@ -246,12 +257,21 @@ final class SkydiveController: ObservableObject {
         applyMic()
     }
 
-    private func connect() async {
+    /// Throws once this attempt was stopped, before it touches the session started after it.
+    private func still(_ mine: Int) throws {
+        if mine != attempt || Task.isCancelled { throw CancellationError() }
+    }
+
+    private func connect(_ mine: Int) async {
         do {
-            guard await AVAudioApplication.requestRecordPermission() else {
-                return finish("Skydive needs the microphone to hear you", accessDenied: false)
-            }
-            guard let client = try await Control.pick() else {
+            try still(mine)
+            let allowed = await AVAudioApplication.requestRecordPermission()
+            try still(mine)
+            guard allowed else { return finish("Skydive needs the microphone to hear you", accessDenied: false) }
+            let picked = try await Control.pick()
+            // Stopped while the control was being set up: nothing else knows about it yet.
+            guard mine == attempt else { picked?.close(); return }
+            guard let client = picked else {
                 runner = .missing("Start the control runner from your Mac")
                 return finish("Start the control runner from your Mac first", accessDenied: false)
             }
@@ -259,20 +279,20 @@ final class SkydiveController: ObservableObject {
             let info: RunnerClient.Info
             do {
                 info = try await client.info()
-                runner = .ready
             } catch {
-                runner = .missing(error.localizedDescription)
+                if mine == attempt { runner = .missing(error.localizedDescription) }
                 throw error
             }
-            try Task.checkCancellation()
+            try still(mine)
+            runner = .ready
             var token = try await account.accessToken()
-            try Task.checkCancellation()
+            try still(mine)
             let pictures = Pictures()
             self.pictures = pictures
             let peer = SkydivePeer(pictures: pictures, events: self)
             self.peer = peer
             let offer = try await peer.offer()
-            try Task.checkCancellation()
+            try still(mine)
             let agent = "MobilerunSkydive/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "0") " +
                 "(iOS \(UIDevice.current.systemVersion))"
             let answer: Signaling.Answer
@@ -282,9 +302,9 @@ final class SkydiveController: ObservableObject {
                 token = try await account.accessToken(force: true)
                 answer = try await Signaling.open(accessToken: token.access, offerSdp: offer, effort: effort, userAgent: agent)
             }
-            try Task.checkCancellation()
+            try still(mine)
             try await peer.answer(answer.sdp)
-            try Task.checkCancellation()
+            try still(mine)
             if speakReplies { startVoice() }
             let hands = RunnerHands(client: client, width: info.width, height: info.height)
             hands.onBanner = { [weak self] in self?.label = $0.isEmpty ? nil : $0 }
@@ -294,11 +314,11 @@ final class SkydiveController: ObservableObject {
             self.session = session
             session.start(nil)
             connectTask = nil
-        } catch is CancellationError {
-            finish(nil, accessDenied: false)
-        } catch let refused as Signaling.Refused {
-            finish(refused.message, accessDenied: refused.accessDenied)
         } catch {
+            // The stop that ended this attempt cleaned up after it.
+            guard mine == attempt else { return }
+            if error is CancellationError { return finish(nil, accessDenied: false) }
+            if let refused = error as? Signaling.Refused { return finish(refused.message, accessDenied: refused.accessDenied) }
             logger.error("Couldn't start: \(error.localizedDescription, privacy: .public)")
             finish(error.localizedDescription, accessDenied: false)
         }
@@ -306,6 +326,7 @@ final class SkydiveController: ObservableObject {
 
     private func finish(_ message: String?, accessDenied: Bool) {
         guard running else { return }
+        attempt += 1
         connectTask?.cancel()
         connectTask = nil
         captureTask?.cancel()
