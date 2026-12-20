@@ -1,4 +1,4 @@
-//! One connection to the phone's developer services: pairing, tunnel, and the input services.
+//! One connection to the phone's developer services: pairing, tunnel, and the input service.
 //!
 //! The app doesn't see the screen through here: a screenshot takes most of a second, and while the display
 //! service streams video iOS silences the microphone for every app. The probe takes screenshots to check its steps.
@@ -7,7 +7,7 @@ use idevice::{
     ReadWrite, RsdService,
     core_device::{
         GENERAL_PASTEBOARD, ImageFormat, PasteboardServiceClient, ScreenCaptureServiceClient,
-        hid::{ButtonState, IndigoHidClient, TOUCHSCREEN_STATE_CONTACT, TOUCHSCREEN_STATE_RELEASE, UniversalHidServiceClient},
+        hid::{ButtonState, DigitizerEdge, DigitizerEventType, DigitizerTarget, IndigoHidClient},
     },
     remote_pairing::{RemotePairingClient, RpPairingFile, RpPairingSocket, connect_tls_psk_tunnel_native},
     rsd::RsdHandshake,
@@ -75,8 +75,11 @@ impl Tunnel {
 
 pub struct Link {
     tunnel: Tunnel,
-    touch: UniversalHidServiceClient<Box<dyn ReadWrite>>,
-    buttons: IndigoHidClient<Box<dyn ReadWrite>>,
+    /// Touches, keys and buttons all go to one service, which takes them with no video of the screen running:
+    /// that video would silence the microphone.
+    input: IndigoHidClient<Box<dyn ReadWrite>>,
+    /// Whether the finger is down.
+    down: bool,
     /// Opened the first time a screenshot is taken.
     screen: Option<ScreenCaptureServiceClient<Box<dyn ReadWrite>>>,
     /// Opened the first time text is copied.
@@ -88,14 +91,11 @@ impl Link {
     pub async fn open(host: IpAddr, rp_path: &str) -> Result<Self, String> {
         let mut tunnel = Tunnel::open(host, rp_path).await?;
         let (adapter, handshake) = (&mut tunnel.adapter, &mut tunnel.handshake);
-        let touch = UniversalHidServiceClient::connect_rsd(adapter, handshake)
+        let input = IndigoHidClient::connect_rsd(adapter, handshake)
             .await
-            .map_err(|e| format!("touch service: {e:?}"))?;
-        let buttons = IndigoHidClient::connect_rsd(adapter, handshake)
-            .await
-            .map_err(|e| format!("button service: {e:?}"))?;
+            .map_err(|e| format!("input service: {e:?}"))?;
         let dead = Arc::new(Dead::default());
-        Ok(Self { tunnel, touch, buttons, screen: None, clipboard: None, dead })
+        Ok(Self { tunnel, input, down: false, screen: None, clipboard: None, dead })
     }
 
     /// The screen as a PNG, the only format the service gives.
@@ -114,10 +114,28 @@ impl Link {
         }
     }
 
-    /// One touchscreen sample: down or moved when `touching`, else the lift.
+    /// One sample of the finger: down or moved when `touching`, else the lift. A lift with no finger down
+    /// touches nothing.
     pub async fn touch(&mut self, touching: bool, x: u16, y: u16) -> Result<(), String> {
-        let state = if touching { TOUCHSCREEN_STATE_CONTACT } else { TOUCHSCREEN_STATE_RELEASE };
-        self.touch.send_touchscreen(state, x, y, None).await.map_err(|e| self.lost(format!("touch: {e:?}")))
+        if !touching {
+            self.down = false;
+            return self.finger(DigitizerEventType::End, x, y).await;
+        }
+        if !self.down {
+            // A finger counts as down once it has also said where it is, so the two go out together.
+            self.finger(DigitizerEventType::Start, x, y).await?;
+            self.down = true;
+        }
+        self.finger(DigitizerEventType::Position, x, y).await
+    }
+
+    async fn finger(&mut self, event: DigitizerEventType, x: u16, y: u16) -> Result<(), String> {
+        // The service takes a place as a share of the screen's width and height.
+        let share = |v: u16| f64::from(v) / 65535.0;
+        self.input
+            .send_digitizer((share(x), share(y)), None, event, DigitizerEdge::None, DigitizerTarget::MainScreen)
+            .await
+            .map_err(|e| self.lost(format!("touch: {e:?}")))
     }
 
     /// A finger put down at the first point, or moved there if it is down, and moved through the rest on
@@ -126,7 +144,7 @@ impl Link {
         let start = Instant::now();
         for (x, y, at_ms) in filled(points) {
             tokio::time::sleep_until(start + Duration::from_millis(at_ms.into())).await;
-            self.touch.send_touchscreen(TOUCHSCREEN_STATE_CONTACT, x, y, None).await.map_err(|e| self.lost(format!("touch: {e:?}")))?;
+            self.touch(true, x, y).await?;
         }
         Ok(())
     }
@@ -135,13 +153,13 @@ impl Link {
     pub async fn stroke(&mut self, points: &[(u16, u16, u32)]) -> Result<(), String> {
         let Some(&last) = points.last() else { return Ok(()) };
         self.drag(points).await?;
-        self.touch.send_touchscreen(TOUCHSCREEN_STATE_RELEASE, last.0, last.1, None).await.map_err(|e| self.lost(format!("touch: {e:?}")))
+        self.touch(false, last.0, last.1).await
     }
 
     /// A keyboard key (HID keyboard page usage) going down or up.
     pub async fn key(&mut self, usage: u16, down: bool) -> Result<(), String> {
         let state = if down { ButtonState::Down } else { ButtonState::Up };
-        self.buttons.send_keyboard(usage.into(), state).await.map_err(|e| self.lost(format!("key: {e:?}")))
+        self.input.send_keyboard(usage.into(), state).await.map_err(|e| self.lost(format!("key: {e:?}")))
     }
 
     /// A hardware button pressed and let go, `times` in a row: two presses of Home open the app switcher.
@@ -150,9 +168,9 @@ impl Link {
             if press > 0 {
                 tokio::time::sleep(PRESS_GAP).await;
             }
-            self.buttons.send_button(page.into(), usage.into(), ButtonState::Down).await.map_err(|e| self.lost(format!("button: {e:?}")))?;
+            self.input.send_button(page.into(), usage.into(), ButtonState::Down).await.map_err(|e| self.lost(format!("button: {e:?}")))?;
             tokio::time::sleep(Duration::from_millis(50)).await;
-            self.buttons.send_button(page.into(), usage.into(), ButtonState::Up).await.map_err(|e| self.lost(format!("button: {e:?}")))?;
+            self.input.send_button(page.into(), usage.into(), ButtonState::Up).await.map_err(|e| self.lost(format!("button: {e:?}")))?;
         }
         Ok(())
     }
