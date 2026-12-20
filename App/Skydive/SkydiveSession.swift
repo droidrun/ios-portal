@@ -437,7 +437,7 @@ final class SkydiveSession {
                     continue
                 }
                 if r.epoch < epoch || pending != nil || safetyCheck != nil {
-                    pictures.endBurst()
+                    endRuns()
                     result(r.id, .skipped)
                     continue
                 }
@@ -451,7 +451,7 @@ final class SkydiveSession {
                         log(r, status)
                         if status != .succeeded {
                             lastTap = nil
-                            if !Self.draws(r.command) { pictures.endBurst() }
+                            if !Self.draws(r.command) { endRuns() }
                         }
                         // Nothing later depends on a drawing, so a refused one doesn't stop what follows it.
                         if status == .failed && epoch == runEpoch && !Self.draws(r.command) {
@@ -462,6 +462,12 @@ final class SkydiveSession {
                 }
             }
         }
+    }
+
+    /// Taps and keys planned ahead run on only while none before them was left out.
+    private func endRuns() {
+        pictures.endBurst()
+        chainStamp = nil
     }
 
     /// Whether a command only draws. ChatGPT keeps adding kinds, and all of them say how the drawing looks.
@@ -648,7 +654,11 @@ final class SkydiveSession {
     private func click(_ r: Ready, _ picture: Pictures.Picture?, _ done: @escaping (Status) -> Void) {
         let button = r.command.str("button", "left")
         if button != "left" && button != "right" { return done(.failed) }
-        if !aimFromCommand(r.command, picture) || !hasPointer { return done(.failed) }
+        if !aimFromCommand(r.command, picture) { return done(.failed) }
+        // A long press opens something new, so it needs a current picture and nothing follows it blind.
+        let usable = button == "left" ? tappable(picture) : fresh(picture)
+        // With no pointer, the move before it was left out. On an out-of-date picture so is this, without stopping what follows.
+        if !hasPointer { return done(usable ? .failed : .skipped) }
         let x = pointerX
         let y = pointerY
         let previous = lastTap
@@ -658,8 +668,6 @@ final class SkydiveSession {
            previous.x == x, previous.y == y, now - previous.endNs <= Self.doubleTapLimitNs {
             second = true
         }
-        // A long press opens something new, so it needs a current picture and nothing follows it blind.
-        let usable = button == "left" ? tappable(picture) : fresh(picture)
         if !second && !usable { return done(.skipped) }
         if !device.canControl() { return done(.skipped) }
         let hold = button == "right" ? Self.longPressMs : Self.tapMs
@@ -696,8 +704,9 @@ final class SkydiveSession {
     }
 
     private func doubleClick(_ r: Ready, _ picture: Pictures.Picture?, _ done: @escaping (Status) -> Void) {
-        if !aimFromCommand(r.command, picture) || !hasPointer { return done(.failed) }
+        if !aimFromCommand(r.command, picture) { return done(.failed) }
         if !tappable(picture) || !device.canControl() { return done(.skipped) }
+        if !hasPointer { return done(.failed) }
         let x = pointerX
         let y = pointerY
         let runEpoch = epoch
@@ -721,8 +730,8 @@ final class SkydiveSession {
 
     private func press(_ r: Ready, _ picture: Pictures.Picture?, _ done: @escaping (Status) -> Void) {
         if r.command.str("button", "left") != "left" || r.command.has("x") || r.command.has("y") { return done(.failed) }
-        if !hasPointer { return done(.failed) }
         guard fresh(picture), let picture, device.canControl() else { return done(.skipped) }
+        if !hasPointer { return done(.failed) }
         let x = pointerX
         let y = pointerY
         let runEpoch = epoch
@@ -797,8 +806,11 @@ final class SkydiveSession {
         }
     }
 
+    /// Keys and text planned while earlier ones were still going in belong to the same run.
     private func usableForKeys(_ r: Ready, _ picture: Pictures.Picture?) -> Bool {
-        fresh(picture) || (picture != nil && r.stamp != nil && r.stamp == chainStamp)
+        if fresh(picture) { return true }
+        guard picture != nil, let stamp = r.stamp, let chain = chainStamp else { return false }
+        return stamp >= chain
     }
 
     private func text(_ r: Ready, _ picture: Pictures.Picture?, _ done: @escaping (Status) -> Void) {
@@ -813,9 +825,9 @@ final class SkydiveSession {
     }
 
     private func continuesChain(_ r: Ready) -> Bool {
-        guard let next = queue.first else { return false }
+        guard let next = queue.first, let stamp = r.stamp, let nextStamp = next.stamp else { return false }
         let type = next.command.str("type")
-        return next.stamp == r.stamp && (Self.keyTypes.contains(type) || type == "computer.text")
+        return nextStamp >= stamp && (Self.keyTypes.contains(type) || type == "computer.text")
     }
 
     private func hold(_ r: Ready, _ picture: Pictures.Picture?, _ done: @escaping (Status) -> Void) {

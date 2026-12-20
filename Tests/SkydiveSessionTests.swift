@@ -205,6 +205,32 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertEqual(rig.frames, 1)
     }
 
+    func testATapWhoseMoveWasLeftOutIsLeftOutTooWithoutStoppingWhatFollows() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.advance(5)
+        rig.ready((10, move(100, 200)), (10, click))
+        rig.advance(200)
+        // An interruption forgets the pointer, and what was planned on the old picture still comes in after it.
+        rig.receive(#"{"type":"computer.safety.started","check_id":"s1"}"#)
+        rig.receive(#"{"type":"computer.safety.finished","check_id":"s1","outcome":"allowed"}"#)
+        rig.ready((10, move(100, 300)), (10, click), (10, #"{"type":"computer.double_click"}"#),
+                  (10, #"{"type":"computer.drag","button":"left"}"#))
+        rig.advance(200)
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 1)
+        XCTAssertEqual(Array(rig.results().suffix(4)), ["skipped", "skipped", "skipped", "skipped"])
+        XCTAssertFalse(rig.logs.contains { $0.hasPrefix("Interrupt: failed") })
+    }
+
+    func testATapWithNoPointerOnACurrentPictureIsRefused() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, click))
+        XCTAssertEqual(rig.results(), ["failed"])
+    }
+
     func testTapsPlannedOnOnePictureRunOneAfterAnother() {
         let rig = Rig()
         rig.start()
@@ -564,6 +590,41 @@ final class SkydiveSessionTests: XCTestCase {
         rig.advance(200)
         XCTAssertEqual(rig.actions, ["type mobilerun", "key KeyChord(key=enter, cmd=false, ctrl=false, alt=false, shift=false)"])
         XCTAssertEqual(rig.results(), ["succeeded", "succeeded"])
+    }
+
+    func testKeysPlannedWhileEarlierOnesGoInAreNotLeftOut() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.deferKeys = true
+        rig.ready((10, #"{"type":"computer.press","key":"a"}"#))
+        // Taken while the first key is still going in, so it doesn't show it yet.
+        rig.picture(11)
+        rig.advance(5)
+        rig.deferKeys = false
+        rig.ready((11, #"{"type":"computer.press","key":"b"}"#), (11, #"{"type":"computer.text","text":"cd"}"#))
+        rig.pendingKey!()
+        rig.advance(200)
+        XCTAssertEqual(rig.actions.count, 3)
+        XCTAssertEqual(rig.actions.last, "type cd")
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "succeeded"])
+    }
+
+    func testAKeyLeftOutEndsTheRun() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.advance(5)
+        rig.ready((10, #"{"type":"computer.press","key":"a"}"#))
+        rig.advance(200)
+        rig.controllable = false
+        rig.ready((10, #"{"type":"computer.press","key":"b"}"#))
+        rig.controllable = true
+        // Typing "c" without the "b" before it would leave the wrong text.
+        rig.ready((10, #"{"type":"computer.press","key":"c"}"#))
+        rig.advance(200)
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("key") }.count, 1)
+        XCTAssertEqual(rig.results(), ["succeeded", "skipped", "skipped"])
     }
 
     func testEnterAfterAPasteWaitsForANewPicture() {
