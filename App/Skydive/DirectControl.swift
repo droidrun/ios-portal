@@ -36,15 +36,19 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     /// Where a finger left down by `touch` is. Only read and set on `work`.
     private var finger: (x: UInt16, y: UInt16)?
 
-    @MainActor
-    init() {
-        points = UIScreen.main.bounds.size
+    /// Keeps the pairing file out of backups and unreadable until the phone was unlocked once.
+    static func guardPairingFile() {
         try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-                                               ofItemAtPath: Self.pairingFile.path)
-        var file = Self.pairingFile
+                                               ofItemAtPath: pairingFile.path)
+        var file = pairingFile
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? file.setResourceValues(values)
+    }
+
+    @MainActor
+    init() {
+        points = UIScreen.main.bounds.size
     }
 
     deinit {

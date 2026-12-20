@@ -61,6 +61,8 @@ enum Control {
     @MainActor
     static func pick() async throws -> ScreenControl? {
         #if !targetEnvironment(simulator)
+        // Both ways of controlling a paired phone use the pairing file.
+        DirectControl.guardPairingFile()
         if direct { return DirectControl() }
         if OwnRunner.ready { return try await OwnRunner.client() }
         #endif
