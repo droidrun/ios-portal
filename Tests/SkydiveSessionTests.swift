@@ -34,6 +34,7 @@ private final class Rig: SkydiveDevice, SkydiveLink {
     var pendingKey: (() -> Void)?
     var deferTaps = false
     var pendingTap: (() -> Void)?
+    var swipeOutcome = Outcome.done
     let pictures = Pictures(settleNs: 0)
     private var ids = 0
     private var batch = 0
@@ -86,7 +87,7 @@ private final class Rig: SkydiveDevice, SkydiveLink {
 
     func swipe(_ x1: Float, _ y1: Float, _ x2: Float, _ y2: Float, done: @escaping (Outcome) -> Void) {
         actions.append("swipe \(Int(x1)),\(Int(y1))->\(Int(x2)),\(Int(y2))")
-        done(.done)
+        done(swipeOutcome)
     }
 
     func type(_ text: String, done: @escaping (Outcome) -> Void) {
@@ -457,6 +458,29 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertEqual(rig.actions.count, 1)
         XCTAssertTrue(rig.actions[0].hasPrefix("swipe 540,1158->540,558"))
         XCTAssertEqual(rig.results(), ["succeeded", "skipped"])
+    }
+
+    func testAnInputThatFailedPartwayLeavesItsPictureOutOfDate() {
+        let scroll = #"{"type":"computer.scroll","dx":0,"dy":-300}"#
+        for (outcome, tapsAfter) in [(Outcome.invalid, 1), (.partial, 0)] {
+            let rig = Rig()
+            rig.start()
+            rig.picture(10)
+            rig.swipeOutcome = outcome
+            rig.advance(50)
+            rig.ready((10, scroll))
+            XCTAssertEqual(rig.results(), ["failed"])
+            let framesAsked = rig.frames
+            rig.advance(500)
+            XCTAssertEqual(rig.frames - framesAsked, outcome == .partial ? 1 : 0)
+            rig.ready((10, move(300, 300)), (10, click))
+            rig.advance(500)
+            XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, tapsAfter)
+            rig.picture(11)
+            rig.ready((11, move(300, 300)), (11, click))
+            rig.advance(500)
+            XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, tapsAfter + 1)
+        }
     }
 
     func testHeldModifiersJoinTheNextKey() {

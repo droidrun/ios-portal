@@ -213,7 +213,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     }
 
     /// Runs one request, in order. The library reopens a dropped connection, so a failure is tried once more,
-    /// unless part of the request had reached the phone: that one fails, and the session carries on.
+    /// unless part of the request may have reached the phone: that one fails, and the session carries on.
     private func call(_ body: @escaping (OpaquePointer, UnsafeMutablePointer<CChar>, Int) -> Int32) async throws {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
             work.async { [self] in
@@ -226,7 +226,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
                 }
                 switch code {
                 case 0: c.resume()
-                case -2: c.resume(throwing: RunnerClient.Failure.rejected(String(cString: err)))
+                case -2: c.resume(throwing: RunnerClient.Failure.partial(String(cString: err)))
                 default: c.resume(throwing: Failure(errorDescription: String(cString: err)))
                 }
             }

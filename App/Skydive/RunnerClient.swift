@@ -20,12 +20,14 @@ final class RunnerClient: Sendable {
         case unreachable
         case unauthorized
         case rejected(String)
+        /// It failed after part of it may have reached the screen.
+        case partial(String)
 
         var errorDescription: String? {
             switch self {
             case .unreachable: return "The control runner isn't running"
             case .unauthorized: return "The control runner was started for another install"
-            case .rejected(let why): return why
+            case .rejected(let why), .partial(let why): return why
             }
         }
     }

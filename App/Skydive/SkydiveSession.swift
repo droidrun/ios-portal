@@ -4,6 +4,8 @@ enum Outcome {
     case done, refused, invalid
     /// Done from the clipboard. iOS may be asking the user to allow it, so what comes next needs a new picture.
     case pasted
+    /// Failed after part of it may have reached the screen, so what comes next needs a new picture.
+    case partial
 }
 
 /// What the session needs from the phone. Completions must come back on the session's thread.
@@ -926,11 +928,16 @@ final class SkydiveSession {
         sleeping = (cancel, done)
     }
 
+    /// What to report for `o`. An input that failed partway also puts earlier pictures out of date.
     private func status(_ o: Outcome) -> Status {
         switch o {
         case .done, .pasted: return .succeeded
         case .refused: return .skipped
         case .invalid: return .failed
+        case .partial:
+            pictures.inputDone(link.nowNs())
+            _ = link.after(Self.frameAfterInputMs) { [self] in if !closed { link.wantFrame() } }
+            return .failed
         }
     }
 

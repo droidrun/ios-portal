@@ -178,6 +178,8 @@ final class RunnerHands: SkydiveDevice {
                 done(.done)
             } catch RunnerClient.Failure.rejected {
                 done(.invalid)
+            } catch RunnerClient.Failure.partial {
+                done(.partial)
             } catch {
                 done(.refused)
                 if !(error is CancellationError) { onLost() }
@@ -198,6 +200,8 @@ final class RunnerHands: SkydiveDevice {
                 done(.done)
             } catch RunnerClient.Failure.rejected {
                 done(.invalid)
+            } catch RunnerClient.Failure.partial {
+                done(.partial)
             } catch {
                 done(.refused)
                 if !(error is CancellationError) { onLost() }

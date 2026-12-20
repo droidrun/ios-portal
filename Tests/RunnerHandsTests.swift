@@ -9,9 +9,11 @@ final class RunnerHandsTests: XCTestCase {
         let lostMessage = "lost"
         func info() async throws -> RunnerClient.Info { RunnerClient.Info(width: 440, height: 956) }
         func frame() async throws -> RunnerClient.Frame { throw RunnerClient.Failure.rejected("none") }
+        var pathFailure: Error?
         func path(_ points: [[Double]]) async throws {
             let ends = [points.first, points.last].compactMap { $0 }.map { "\(Int($0[0])),\(Int($0[1]))" }
             calls.append("path \(ends.joined(separator: " to "))")
+            if let pathFailure { throw pathFailure }
         }
         var pasting = false
         var holding = false
@@ -115,6 +117,17 @@ final class RunnerHandsTests: XCTestCase {
         let outcome = await press("VolumeUp")
         XCTAssertEqual(outcome, .invalid)
         XCTAssertEqual(fake.calls, [])
+    }
+
+    func testAnInputThatFailedPartwayIsReportedAsPartial() async {
+        func swipe() async -> Outcome {
+            await withCheckedContinuation { c in hands.swipe(100, 300, 100, 600) { c.resume(returning: $0) } }
+        }
+        fake.pathFailure = RunnerClient.Failure.partial("dropped")
+        let cutShort = await swipe()
+        fake.pathFailure = RunnerClient.Failure.rejected("no")
+        let turnedDown = await swipe()
+        XCTAssertEqual([cutShort, turnedDown], [.partial, .invalid])
     }
 
     func testOrdinaryChordsStayKeys() async {
