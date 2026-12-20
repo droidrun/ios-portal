@@ -114,7 +114,8 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         // Interrupted meanwhile: the text stays on the clipboard and out of the app.
         try Task.checkCancellation()
         try await key("v", modifiers: ["cmd"])
-        try await Task.sleep(nanoseconds: 600_000_000)
+        // The text is in: an interruption from here on only cuts the wait short.
+        try? await Task.sleep(nanoseconds: 600_000_000)
     }
 
     func key(_ name: String, modifiers: [String]) async throws {

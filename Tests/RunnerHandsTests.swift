@@ -68,6 +68,16 @@ final class RunnerHandsTests: XCTestCase {
         XCTAssertEqual(fake.calls, [])
     }
 
+    func testSearchInterruptedAfterGoingHomeIsReportedAsPartial() async {
+        var outcome: Outcome?
+        hands.key(KeyChord(key: "spotlight")) { outcome = $0 }
+        while fake.calls.isEmpty { await Task.yield() }
+        hands.interrupted()
+        while outcome == nil { await Task.yield() }
+        XCTAssertEqual(outcome, .partial)
+        XCTAssertEqual(fake.calls, ["home"])
+    }
+
     func testAPasteInterruptedBeforeTheTextGoesInIsDropped() async {
         fake.pasting = true
         fake.pasteWaitNs = 1_000_000_000

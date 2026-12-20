@@ -146,7 +146,8 @@ final class RunnerHands: SkydiveDevice {
                 // Search opens with a swipe down on the home screen.
                 try await client.home()
                 try await Task.sleep(nanoseconds: 700_000_000)
-                if turn != at { throw CancellationError() }
+                // Going home already changed the screen.
+                if turn != at { throw RunnerClient.Failure.partial("Interrupted on the way to Search") }
                 return try await client.path([[w / 2, h * 0.4, 0], [w / 2, h * 0.55, 0.15], [w / 2, h * 0.65, 0.3]])
             }
             if try await client.system(action) { return }
