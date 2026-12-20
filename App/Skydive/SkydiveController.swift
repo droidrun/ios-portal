@@ -25,6 +25,8 @@ final class SkydiveController: ObservableObject {
     /// How often a still screen is sent again.
     private static let stillEveryNs: Int64 = 450_000_000
     private static let sharingWaitMs: Int64 = 60_000
+    /// The Start Sharing sheet takes a Home press for itself and is closed this long after it.
+    private static let sheetCloseMs: Int64 = 1500
     /// Well under the shortest Auto-Lock setting, 30 seconds.
     private static let stayAwakeEveryNs: Int64 = 20_000_000_000
     private let logger = Logger(subsystem: "com.mobilerun.portal", category: "session")
@@ -223,6 +225,11 @@ final class SkydiveController: ObservableObject {
         guard !atHome, let session else { return }
         atHome = true
         session.goHome()
+        // A sheet that took that press left this app in front.
+        timers.append(onMain(after: Self.sheetCloseMs) { [weak self] in
+            guard let self, phase == .live, UIApplication.shared.applicationState != .background else { return }
+            self.session?.goHome()
+        })
     }
 
     func stop() {
