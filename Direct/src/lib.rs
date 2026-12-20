@@ -37,7 +37,7 @@ enum Job {
     Copy(String),
 }
 
-/// Why a request failed, and whether part of it had already reached the phone: then sending it again would
+/// Why a request failed, and whether part of it may have reached the phone: then sending it again could
 /// do that part twice.
 struct Failed {
     why: String,
@@ -80,7 +80,8 @@ impl SdSession {
             match tokio::time::timeout(CALL_TIMEOUT, answer).await {
                 Ok(Ok(result)) => result,
                 Ok(Err(_)) => Err("closed".into()),
-                Err(_) => Err("timed out".into()),
+                // How far it got isn't known. Dropping `answer` tells the worker to give it up.
+                Err(_) => Err(Failed { why: "timed out".into(), partly: true }),
             }
         })
     }
@@ -109,6 +110,11 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
                 continue;
             }
         };
+        let Request { job, mut reply } = request;
+        // The caller stopped waiting: what it asked for must not run later.
+        if reply.is_closed() {
+            continue;
+        }
         if link.as_ref().is_some_and(|l| l.dead.is_set()) {
             link = None;
         }
@@ -116,24 +122,35 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
             match open(host, &rp_path).await {
                 Ok(l) => { link = Some(l); retry = None; }
                 Err(e) => {
-                    let _ = request.reply.send(Err(e.into()));
+                    let _ = reply.send(Err(e.into()));
                     continue;
                 }
             }
         }
         let Some(l) = link.as_mut() else { continue };
         let before = l.sent;
-        let result = match request.job {
-            Job::Connect => Ok(()),
-            Job::Touch { touching, x, y } => l.touch(touching, x, y).await,
-            Job::Stroke(points) => l.stroke(&points).await,
-            Job::Drag(points) => l.drag(&points).await,
-            Job::Key { usage, down } => l.key(usage, down).await,
-            Job::Button { page, usage, times } => l.button(page, usage, times).await,
-            Job::Copy(text) => l.copy(&text).await,
+        let work = async {
+            match job {
+                Job::Connect => Ok(()),
+                Job::Touch { touching, x, y } => l.touch(touching, x, y).await,
+                Job::Stroke(points) => l.stroke(&points).await,
+                Job::Drag(points) => l.drag(&points).await,
+                Job::Key { usage, down } => l.key(usage, down).await,
+                Job::Button { page, usage, times } => l.button(page, usage, times).await,
+                Job::Copy(text) => l.copy(&text).await,
+            }
+        };
+        let result = tokio::select! {
+            r = work => Some(r),
+            _ = reply.closed() => None,
+        };
+        let Some(result) = result else {
+            // Given up partway: the rest must not run, and the link is in no known state.
+            link = None;
+            continue;
         };
         let partly = l.sent != before;
-        let _ = request.reply.send(result.map_err(|why| Failed { why, partly }));
+        let _ = reply.send(result.map_err(|why| Failed { why, partly }));
     }
 }
 
@@ -147,7 +164,7 @@ unsafe fn cstr<'a>(p: *const c_char) -> Option<&'a str> {
     if p.is_null() { None } else { unsafe { CStr::from_ptr(p) }.to_str().ok() }
 }
 
-/// 0, or the reason in `err` with -1, or with -2 when part of the request had already reached the phone.
+/// 0, or the reason in `err` with -1, or with -2 when part of the request may have reached the phone.
 unsafe fn report<T>(result: Result<T, Failed>, err: *mut c_char, err_len: usize) -> i32 {
     match result {
         Ok(_) => 0,
