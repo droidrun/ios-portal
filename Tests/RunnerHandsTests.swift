@@ -21,7 +21,15 @@ final class RunnerHandsTests: XCTestCase {
             calls.append("\(lift ? "lift" : "touch") \(ends.joined(separator: " to "))")
         }
         func pastes(_ text: String) -> Bool { pasting }
-        func type(_ text: String) async throws { calls.append("type \(text)") }
+        /// How long a paste waits between the clipboard and the keystroke, as the real one does.
+        var pasteWaitNs: UInt64 = 0
+        func type(_ text: String) async throws {
+            if pasting, pasteWaitNs > 0 {
+                calls.append("copy \(text)")
+                try await Task.sleep(nanoseconds: pasteWaitNs)
+            }
+            calls.append("type \(text)")
+        }
         func key(_ name: String, modifiers: [String]) async throws { calls.append("key \((modifiers + [name]).joined(separator: "+"))") }
         func home() async throws { calls.append("home") }
         func system(_ action: SystemAction) async throws -> Bool {
@@ -54,6 +62,18 @@ final class RunnerHandsTests: XCTestCase {
         }
         XCTAssertEqual(outcome, .refused)
         XCTAssertEqual(fake.calls, [])
+    }
+
+    func testAPasteInterruptedBeforeTheTextGoesInIsDropped() async {
+        fake.pasting = true
+        fake.pasteWaitNs = 1_000_000_000
+        var outcome: Outcome?
+        hands.type("привет") { outcome = $0 }
+        while fake.calls.isEmpty { await Task.yield() }
+        hands.interrupted()
+        while outcome == nil { await Task.yield() }
+        XCTAssertEqual(outcome, .refused)
+        XCTAssertEqual(fake.calls, ["copy привет"])
     }
 
     func testQuittingAnAppGoesHome() async {

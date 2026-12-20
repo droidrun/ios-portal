@@ -18,6 +18,8 @@ final class RunnerHands: SkydiveDevice {
     private var lastTouch: Task<Void, Never>?
     /// Whether a live press was sent to the screen and not lifted since.
     private var down = false
+    /// A paste on its way: its text is on the clipboard and not yet in the app, where an interruption stops it.
+    private var pasting: Task<Void, Never>?
 
     init(client: ScreenControl, width: Double, height: Double) {
         self.client = client
@@ -36,6 +38,7 @@ final class RunnerHands: SkydiveDevice {
 
     func interrupted() {
         turn += 1
+        pasting?.cancel()
         touchCancel()
     }
 
@@ -119,7 +122,8 @@ final class RunnerHands: SkydiveDevice {
 
     func type(_ text: String, done: @escaping (Outcome) -> Void) {
         let pasted = client.pastes(text)
-        run({ done($0 == .done && pasted ? .pasted : $0) }) { try await $0.type(text) }
+        let task = run({ done($0 == .done && pasted ? .pasted : $0) }) { try await $0.type(text) }
+        if pasted { pasting = task }
     }
 
     func key(_ chord: KeyChord, done: @escaping (Outcome) -> Void) {
@@ -181,9 +185,12 @@ final class RunnerHands: SkydiveDevice {
         }
     }
 
-    private func run(_ done: @escaping (Outcome) -> Void, _ work: @escaping @MainActor (ScreenControl) async throws -> Void) {
+    @discardableResult
+    private func run(
+        _ done: @escaping (Outcome) -> Void, _ work: @escaping @MainActor (ScreenControl) async throws -> Void
+    ) -> Task<Void, Never> {
         let (client, at) = (client, turn)
-        Task { @MainActor in
+        return Task { @MainActor in
             do {
                 // Interrupted before it got to start: it must not reach the screen.
                 if turn != at { throw CancellationError() }

@@ -109,6 +109,8 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         let text = text.replacingOccurrences(of: "\u{8}", with: "")
         try await call { s, err, n in text.withCString { sd_copy(s, $0, err, n) } }
         try await Task.sleep(nanoseconds: 150_000_000)
+        // Interrupted meanwhile: the text stays on the clipboard and out of the app.
+        try Task.checkCancellation()
         try await key("v", modifiers: ["cmd"])
         try await Task.sleep(nanoseconds: 600_000_000)
     }
