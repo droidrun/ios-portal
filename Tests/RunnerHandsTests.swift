@@ -39,6 +39,8 @@ final class RunnerHandsTests: XCTestCase {
             calls.append("system \(action)")
             return true
         }
+        var interruptions = 0
+        func interrupted() { interruptions += 1 }
         func close() {}
     }
 
@@ -117,6 +119,11 @@ final class RunnerHandsTests: XCTestCase {
         let outcome = await press("VolumeUp")
         XCTAssertEqual(outcome, .invalid)
         XCTAssertEqual(fake.calls, [])
+    }
+
+    func testAnInterruptionReachesWhatControlsTheScreen() {
+        hands.interrupted()
+        XCTAssertEqual(fake.interruptions, 1)
     }
 
     func testAnInputThatFailedPartwayIsReportedAsPartial() async {

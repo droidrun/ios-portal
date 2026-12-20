@@ -30,6 +30,8 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         set { lock.withLock { held = newValue } }
     }
     private var opened = false
+    /// Counts interruptions, under `lock`: keys still being sent stop once it moves on.
+    private var interruptions = 0
     /// Where a finger left down by `touch` is. Only read and set on `work`.
     private var finger: (x: UInt16, y: UInt16)?
 
@@ -154,7 +156,12 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         try await call { s, err, n in sd_button(s, HidKeys.buttonPage, usage, times, err, n) }
     }
 
+    func interrupted() {
+        lock.withLock { interruptions += 1 }
+    }
+
     func close() {
+        interrupted()
         let session = session
         self.session = nil
         Loopback.stop()
@@ -167,18 +174,28 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     }
 
     private func press(_ events: [(UInt16, Bool)]) async throws {
+        let at = lock.withLock { interruptions }
         // A second try starts over, which would type again whatever already reached the phone.
         var sent = 0
-        try await call { s, err, n in
+        var cut = false
+        try await call { [self] s, err, n in
             if sent > 0 { return -1 }
+            var keysDown = 0
             for (usage, down) in events {
+                // Interrupted: once no key is down, the rest stays untyped.
+                if keysDown == 0, lock.withLock({ interruptions }) != at {
+                    cut = true
+                    return 0
+                }
                 let code = sd_key(s, usage, down, err, n)
                 if code != 0 { return code }
                 sent += 1
+                keysDown += down ? 1 : -1
                 usleep(4_000)
             }
             return 0
         }
+        if cut { throw sent > 0 ? RunnerClient.Failure.partial("Interrupted while typing") : CancellationError() }
     }
 
     private func unit(_ value: Double, _ size: Double) -> UInt16 {

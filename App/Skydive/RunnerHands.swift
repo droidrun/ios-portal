@@ -39,6 +39,7 @@ final class RunnerHands: SkydiveDevice {
     func interrupted() {
         turn += 1
         pasting?.cancel()
+        client.interrupted()
         touchCancel()
     }
 

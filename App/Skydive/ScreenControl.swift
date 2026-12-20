@@ -22,6 +22,8 @@ protocol ScreenControl: AnyObject, Sendable {
     func system(_ action: SystemAction) async throws -> Bool
     /// Counts as someone using the phone, so Auto-Lock doesn't end the session. Nothing on screen reacts.
     func stayAwake() async throws
+    /// The turn was interrupted: input still being sent stops where it can, and the rest stays undone.
+    func interrupted()
     func close()
 }
 
@@ -30,6 +32,7 @@ extension ScreenControl {
     func touch(_ points: [[Double]], lift: Bool) async throws { throw RunnerClient.Failure.rejected("Not available here") }
     func pastes(_ text: String) -> Bool { false }
     func stayAwake() async throws {}
+    func interrupted() {}
 }
 
 /// A control that also sees the screen, in pictures it takes. Where there is none the user shares the
