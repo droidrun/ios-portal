@@ -675,7 +675,7 @@ final class SkydiveSession {
                     }
                     movedSinceTap = false
                 }
-                settled(outcome, quick: pairing, tapOn: button == "left" ? picture : nil, then: done)
+                settled(outcome, quick: pairing, tapOn: button == "left" && epoch == runEpoch ? picture : nil, then: done)
             }
         }
         let wait = second ? Self.doubleTapGapNs - (now - previous!.endNs) : 0

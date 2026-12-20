@@ -32,6 +32,8 @@ private final class Rig: SkydiveDevice, SkydiveLink {
     var down = false
     var deferKeys = false
     var pendingKey: (() -> Void)?
+    var deferTaps = false
+    var pendingTap: (() -> Void)?
     let pictures = Pictures(settleNs: 0)
     private var ids = 0
     private var batch = 0
@@ -54,7 +56,7 @@ private final class Rig: SkydiveDevice, SkydiveLink {
     func tap(_ x: Float, _ y: Float, holdMs: Int64, done: @escaping (Outcome) -> Void) {
         actions.append("tap \(Int(x)),\(Int(y)) \(holdMs)")
         now += holdMs * Self.ms
-        done(.done)
+        if deferTaps { pendingTap = { done(.done) } } else { done(.done) }
     }
 
     func touchDown(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void) {
@@ -217,6 +219,22 @@ final class SkydiveSessionTests: XCTestCase {
         rig.advance(500)
         XCTAssertEqual(rig.actions, ["tap 201,401 45", "tap 601,601 45", "tap 101,101 45", "tap 41,41 45"])
         XCTAssertEqual(rig.results(), Array(repeating: "succeeded", count: 8))
+    }
+
+    func testATapThatEndsAfterAnInterruptionLetsNoTapFollowBlind() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.deferTaps = true
+        rig.ready((10, move(100, 200)), (10, click))
+        rig.receive(#"{"type":"computer.safety.started","check_id":"s1"}"#)
+        rig.deferTaps = false
+        rig.pendingTap?()
+        rig.receive(#"{"type":"computer.safety.finished","check_id":"s1","outcome":"allowed"}"#)
+        rig.advance(500)
+        rig.ready((10, move(300, 300)), (10, click))
+        rig.advance(500)
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }, ["tap 201,401 45"])
     }
 
     func testATapPlannedOnAnOlderPictureThanTheLastTapIsSkipped() {
