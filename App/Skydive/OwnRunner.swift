@@ -30,8 +30,8 @@ enum OwnRunner {
         // iOS: a new one takes its place.
         if let info = try? await client.info(), await holding() || !info.own { return client }
         let began = uptimeNs()
-        try await Loopback.start()
         do {
+            try await Loopback.start()
             try await launch(client)
             for _ in 0..<40 {
                 if (try? await client.info()) != nil {
@@ -92,8 +92,9 @@ enum OwnRunner {
                 if let runner = held {
                     held = nil
                     sd_runner_stop(runner)
-                    Loopback.stop()
                 }
+                // Also after a start that failed: it leaves no runner to hold, but had brought the VPN up.
+                Loopback.stop()
                 c.resume()
             }
         }
