@@ -491,6 +491,30 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertEqual(rig.resultMessages().map(\.count), [4])
     }
 
+    func testManyResultsTogetherGoOutInSmallMessages() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.deferKeys = true
+        rig.ready((10, #"{"type":"computer.press","key":"a"}"#))
+        let move = #"{"type":"computer.move","x":{"absolute":100},"y":{"absolute":100}}"#
+        for _ in 0..<45 { rig.ready((10, move)) }
+        // A safety check interrupts, so everything planned is skipped the moment the key is done.
+        rig.receive(#"{"type":"computer.safety.started","check_id":"s1"}"#)
+        rig.pendingKey!()
+        rig.advance(200)
+        XCTAssertEqual(rig.resultMessages().map(\.count), [16, 16, 14])
+        XCTAssertEqual(rig.results().filter { $0 == "skipped" }.count, 45)
+    }
+
+    func testAServerErrorIsLoggedWithItsMessage() {
+        let rig = Rig()
+        rig.start()
+        rig.receive(#"{"type":"error","error":{"code":"invalid_event","message":"results: too many items"}}"#)
+        XCTAssertTrue(rig.logs.contains("Server error invalid_event: results: too many items"))
+        XCTAssertEqual(rig.endedWith?.0, "ChatGPT ended the session (invalid_event)")
+    }
+
     func testAResultOnItsOwnIsSentAtOnce() {
         let rig = Rig()
         rig.start()

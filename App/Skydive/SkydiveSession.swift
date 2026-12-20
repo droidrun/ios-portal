@@ -73,7 +73,8 @@ final class SkydiveSession {
     /// Silence from ChatGPT that separates one answer from the next.
     static let answerGapMs: Int64 = 2_000
     static let holdLimitMs: Int64 = 10_000
-    static let resultsPerMessage = 64
+    /// The server ended a session over one message with 46 results; it has taken messages with 19.
+    static let resultsPerMessage = 16
     static let tapMs: Int64 = 45
     static let longPressMs: Int64 = 600
     static let doubleTapGapNs: Int64 = 60_000_000
@@ -336,7 +337,8 @@ final class SkydiveSession {
         let error = m.obj("error")
         let code = error?.str("code") ?? m.str("code")
         let message = error?.str("message") ?? m.str("message")
-        link.log("Server error \(code)")
+        // Its own words say what it objected to.
+        link.log("Server error \(code): \(message.prefix(200))")
         let early = !active && pending == nil
         let words = "\(code) \(message)".replacingOccurrences(of: "[^A-Za-z']+", with: " ", options: .regularExpression)
         let denied = early && Signaling.deniesAccess(words)
