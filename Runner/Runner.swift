@@ -1,7 +1,7 @@
 import XCTest
 
 /// Not a test: keeps the runner alive, serving the app's screen and input requests on 127.0.0.1.
-final class SkydiveRunner: XCTestCase {
+final class PortalRunner: XCTestCase {
     func testServe() throws {
         continueAfterFailure = true
         let env = ProcessInfo.processInfo.environment
@@ -28,7 +28,7 @@ final class SkydiveRunner: XCTestCase {
             app.launchEnvironment["SKYDIVE_RUNNER_PORT"] = String(port)
             app.launch()
         }
-        print("Skydive runner ready on 127.0.0.1:\(port)")
+        print("Control runner ready on 127.0.0.1:\(port)")
 
         // Serve until the run is stopped from the Mac, or the app that started it says so.
         wait(for: [serving], timeout: 365 * 24 * 3600)

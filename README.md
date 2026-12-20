@@ -1,10 +1,10 @@
-# Skydive for iOS
+# iOS Portal
 
 An iPhone and iPad app with one job: talk to ChatGPT while it sees your screen and taps and types for you.
 It is the ChatGPT Skydive card from the Android [Mobilerun Portal](https://github.com/droidrun/mobilerun-portal),
 on iOS.
 
-iOS doesn't let an app see or touch other apps, so Skydive comes in two parts:
+iOS doesn't let an app see or touch other apps, so iOS Portal comes in two parts:
 
 - **The app** (`App/`): sign-in with ChatGPT, the voice session (WebRTC: microphone, ChatGPT's voice, the
   screen as H.264 video, commands over a data channel) and the session logic, ported from the Android Portal.
@@ -63,7 +63,7 @@ Connect the device, unlock it, and turn on Developer Mode. Then:
 DEVELOPMENT_TEAM=<your team id> scripts/device.sh <device udid>
 ```
 
-If `com.mobilerun.skydive` is taken for your team, add `SKYDIVE_BUNDLE_ID=<your own id>`.
+If `com.mobilerun.portal` is taken for your team, add `PORTAL_BUNDLE_ID=<your own id>`.
 The runner keeps working while the phone is unplugged, until it is stopped or the phone restarts.
 
 Device builds need the Network Extensions capability on your team (free personal teams don't have it) and
@@ -88,7 +88,7 @@ tunnel may work differently.
 ## Without the runner (iOS 27)
 
 iOS 27 has developer services that send touches and keys and stream the screen. Xcode's Device Hub uses them
-from a Mac; Skydive uses them from the phone itself. They refuse connections from the phone's own addresses,
+from a Mac; iOS Portal uses them from the phone itself. They refuse connections from the phone's own addresses,
 so the app brings up a small VPN that never leaves the phone (`Tunnel/`): it sends anything addressed to
 `10.7.0.1` straight back. Through it the app pairs with the phone's RemotePairing service, opens a tunnel, and
 drives the touch and keyboard services (`Direct/`, Rust, on [idevice](https://github.com/jkcoxson/idevice)).
@@ -127,7 +127,7 @@ What to know:
   second, and while they stream video iOS silences every app's microphone, as it does for iPhone Mirroring.
 - Developer Mode must stay on.
 - Mac shortcuts for system actions (Cmd+H, Cmd+Tab, Cmd+Space) and swipes up from the bottom edge do
-  nothing when they come from these services, so Skydive presses the Home button instead: once for home,
+  nothing when they come from these services, so the app presses the Home button instead: once for home,
   twice for the app switcher.
 
 `Direct/target/release/skydive-probe`, built with `cargo build --release` in `Direct/`, checks a paired phone from a
@@ -135,7 +135,7 @@ Mac over the network with a pairing file: it runs input steps and takes screensh
 
 ## Home, back and the app switcher
 
-A phone does these with a button or an edge swipe, and ChatGPT is told it drives a Mac, so Skydive turns
+A phone does these with a button or an edge swipe, and ChatGPT is told it drives a Mac, so the app turns
 what it asks for into the phone's action:
 
 | ChatGPT asks for | The phone does |
@@ -175,7 +175,7 @@ away, as you would. Locking the phone isn't offered: it would end the session.
 
 ```sh
 xcodegen generate   # after changing project.yml
-xcodebuild test -project Skydive.xcodeproj -scheme Skydive -destination "platform=iOS Simulator,name=iPhone 17 Pro"
+xcodebuild test -project Portal.xcodeproj -scheme Portal -destination "platform=iOS Simulator,name=iPhone 17 Pro"
 ```
 
 The unit tests cover the session logic, key parsing, system actions, picture stamps, signaling, the direct
@@ -197,4 +197,4 @@ Don't judge speed or smoothness while a log stream from a Mac (Console, `idevice
 phone: the stream alone keeps more than one of its cores busy and makes its animations stutter.
 
 The session writes each command ChatGPT sent and its result to the phone's log (subsystem
-`com.mobilerun.skydive`), without typed text or single characters.
+`com.mobilerun.portal`), without typed text or single characters.

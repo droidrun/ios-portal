@@ -1,5 +1,5 @@
 import XCTest
-@testable import Skydive
+@testable import Portal
 
 final class RunnerClientTests: XCTestCase {
     func testTheAppMakesItsRunnerTokenOnceAndKeepsIt() throws {

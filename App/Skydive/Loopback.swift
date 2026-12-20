@@ -26,7 +26,7 @@ enum Loopback {
         await lock.withLock { leftover }?.value
         let manager = try await NETunnelProviderManager.loadAllFromPreferences().first ?? NETunnelProviderManager()
         let proto = NETunnelProviderProtocol()
-        proto.providerBundleIdentifier = (Bundle.main.bundleIdentifier ?? "com.mobilerun.skydive") + ".tunnel"
+        proto.providerBundleIdentifier = (Bundle.main.bundleIdentifier ?? "com.mobilerun.portal") + ".tunnel"
         proto.serverAddress = "This iPhone"
         manager.protocolConfiguration = proto
         manager.localizedDescription = "iOS Portal"
@@ -45,13 +45,13 @@ enum Loopback {
             }
             try manager.connection.startVPNTunnel()
         } catch {
-            throw Failure(errorDescription: "Skydive's on-phone VPN couldn't start: \(error.localizedDescription)")
+            throw Failure(errorDescription: "The on-phone VPN couldn't start: \(error.localizedDescription)")
         }
         for _ in 0..<40 {
             if manager.connection.status == .connected { return }
             try await Task.sleep(nanoseconds: 250_000_000)
         }
-        throw Failure(errorDescription: "Skydive's on-phone VPN didn't come up")
+        throw Failure(errorDescription: "The on-phone VPN didn't come up")
     }
 
     static func stop() {

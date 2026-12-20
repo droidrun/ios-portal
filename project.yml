@@ -1,4 +1,4 @@
-name: Skydive
+name: Portal
 options:
   bundleIdPrefix: com.mobilerun
   deploymentTarget:
@@ -11,7 +11,7 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
     # Override for device builds when the default id is taken by another team.
-    SKYDIVE_BUNDLE_ID: com.mobilerun.skydive
+    PORTAL_BUNDLE_ID: com.mobilerun.portal
 packages:
   WebRTC:
     url: https://github.com/stasel/WebRTC.git
@@ -20,7 +20,7 @@ packages:
     url: https://github.com/google-ai-edge/mediapipe
     exactVersion: "1.4.0"
 targets:
-  Skydive:
+  Portal:
     type: application
     platform: iOS
     sources:
@@ -32,9 +32,9 @@ targets:
       - package: WebRTC
       - package: MediaPipe
         product: MediaPipeTasksAudio
-      - target: SkydiveTunnel
-      - target: SkydiveIsland
-      - target: SkydiveBroadcast
+      - target: PortalTunnel
+      - target: PortalIsland
+      - target: PortalBroadcast
     info:
       path: App/Info.plist
       properties:
@@ -49,7 +49,7 @@ targets:
         UIBackgroundModes: [audio]
         NSMicrophoneUsageDescription: ChatGPT hears you while a Skydive session runs.
         NSSupportsLiveActivities: true
-        SkydiveGroup: group.$(SKYDIVE_BUNDLE_ID)
+        PortalGroup: group.$(PORTAL_BUNDLE_ID)
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     preBuildScripts:
@@ -60,8 +60,8 @@ targets:
           "$PROJECT_DIR/scripts/build-direct.sh"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(SKYDIVE_BUNDLE_ID)
-        CODE_SIGN_ENTITLEMENTS: App/Skydive.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: $(PORTAL_BUNDLE_ID)
+        CODE_SIGN_ENTITLEMENTS: App/Portal.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Direct/include/skydive_direct.h
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(PROJECT_DIR)/Direct/target/aarch64-apple-ios/release
@@ -70,7 +70,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1,2"
   # The on-phone VPN that lets the app reach the phone's own control services.
-  SkydiveTunnel:
+  PortalTunnel:
     type: app-extension
     platform: iOS
     sources:
@@ -86,10 +86,10 @@ targets:
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(SKYDIVE_BUNDLE_ID).tunnel
+        PRODUCT_BUNDLE_IDENTIFIER: $(PORTAL_BUNDLE_ID).tunnel
         CODE_SIGN_ENTITLEMENTS: Tunnel/Tunnel.entitlements
   # The Live Activity that shows ChatGPT's replies in the Dynamic Island.
-  SkydiveIsland:
+  PortalIsland:
     type: app-extension
     platform: iOS
     sources:
@@ -104,9 +104,9 @@ targets:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(SKYDIVE_BUNDLE_ID).island
+        PRODUCT_BUNDLE_IDENTIFIER: $(PORTAL_BUNDLE_ID).island
   # Sends the screen to the app as video, once the user starts sharing it for a session.
-  SkydiveBroadcast:
+  PortalBroadcast:
     type: app-extension
     platform: iOS
     sources:
@@ -117,53 +117,53 @@ targets:
         CFBundleDisplayName: iOS Portal
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        SkydiveGroup: group.$(SKYDIVE_BUNDLE_ID)
+        PortalGroup: group.$(PORTAL_BUNDLE_ID)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.broadcast-services-upload
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
           RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(SKYDIVE_BUNDLE_ID).broadcast
+        PRODUCT_BUNDLE_IDENTIFIER: $(PORTAL_BUNDLE_ID).broadcast
         CODE_SIGN_ENTITLEMENTS: Broadcast/Broadcast.entitlements
-  SkydiveRunner:
+  PortalRunner:
     type: bundle.ui-testing
     platform: iOS
     sources:
       - Runner
       - Shared
     dependencies:
-      - target: Skydive
+      - target: Portal
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(SKYDIVE_BUNDLE_ID).runner
+        PRODUCT_BUNDLE_IDENTIFIER: $(PORTAL_BUNDLE_ID).runner
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: Skydive
+        TEST_TARGET_NAME: Portal
         SWIFT_OBJC_BRIDGING_HEADER: Runner/Runner-Bridging-Header.h
-  SkydiveTests:
+  PortalTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - Tests
     dependencies:
-      - target: Skydive
+      - target: Portal
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(SKYDIVE_BUNDLE_ID).tests
+        PRODUCT_BUNDLE_IDENTIFIER: $(PORTAL_BUNDLE_ID).tests
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  Skydive:
+  Portal:
     build:
       targets:
-        Skydive: all
+        Portal: all
     test:
       targets:
-        - SkydiveTests
-  SkydiveRunner:
+        - PortalTests
+  PortalRunner:
     build:
       targets:
-        Skydive: all
-        SkydiveRunner: [test]
+        Portal: all
+        PortalRunner: [test]
     test:
       targets:
-        - SkydiveRunner
+        - PortalRunner

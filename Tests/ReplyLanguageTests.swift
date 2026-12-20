@@ -1,4 +1,4 @@
-@testable import Skydive
+@testable import Portal
 import XCTest
 
 final class ReplyLanguageTests: XCTestCase {

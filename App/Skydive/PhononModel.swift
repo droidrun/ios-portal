@@ -9,7 +9,7 @@ enum PhononModel {
         "https://huggingface.co/litert-community/phonon-31m-en/resolve/ee374c33f0f6f8ed1d9f761e21cdb97df6accfe8/phonon_int8.litertlm")!
     private static let size = 87_205_888
     private static let sha256 = "b33a9a0d65acec36762db38a2bff6d899f4aab34b196bb56d89fab5665eabebe"
-    private static let logger = Logger(subsystem: "com.mobilerun.skydive", category: "voice")
+    private static let logger = Logger(subsystem: "com.mobilerun.portal", category: "voice")
 
     static let voice = "freya"
 

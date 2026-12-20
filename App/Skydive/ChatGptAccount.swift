@@ -15,8 +15,8 @@ final class ChatGptAccount: NSObject, ASWebAuthenticationPresentationContextProv
     private static let port: UInt16 = 1455
     private static let redirect = "http://127.0.0.1:1455/auth/callback"
     private static let scope = "openid profile email offline_access"
-    private static let returnScheme = "com.mobilerun.skydive"
-    private static let keychainService = "com.mobilerun.skydive.chatgpt"
+    private static let returnScheme = "com.mobilerun.portal"
+    private static let keychainService = "com.mobilerun.portal.chatgpt"
     private static let unreachable = "Could not reach ChatGPT"
     private static let listenMs: Int64 = 180_000
 

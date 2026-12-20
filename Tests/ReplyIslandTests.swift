@@ -1,5 +1,5 @@
 import XCTest
-@testable import Skydive
+@testable import Portal
 
 @MainActor
 final class ReplyIslandTests: XCTestCase {

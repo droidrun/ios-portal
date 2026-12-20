@@ -16,10 +16,24 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "ADDA82FB24632CC2B53BD1EC"
-               BuildableName = "Skydive.app"
-               BlueprintName = "Skydive"
-               ReferencedContainer = "container:Skydive.xcodeproj">
+               BlueprintIdentifier = "014241EC4B9C32F3E2732F74"
+               BuildableName = "Portal.app"
+               BlueprintName = "Portal"
+               ReferencedContainer = "container:Portal.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "4CA550A9BFF1051A21A6EA8D"
+               BuildableName = "PortalRunner.xctest"
+               BlueprintName = "PortalRunner"
+               ReferencedContainer = "container:Portal.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -33,10 +47,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "ADDA82FB24632CC2B53BD1EC"
-            BuildableName = "Skydive.app"
-            BlueprintName = "Skydive"
-            ReferencedContainer = "container:Skydive.xcodeproj">
+            BlueprintIdentifier = "014241EC4B9C32F3E2732F74"
+            BuildableName = "Portal.app"
+            BlueprintName = "Portal"
+            ReferencedContainer = "container:Portal.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -45,10 +59,10 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "F47EE95441DFD8F9F38209D1"
-               BuildableName = "SkydiveTests.xctest"
-               BlueprintName = "SkydiveTests"
-               ReferencedContainer = "container:Skydive.xcodeproj">
+               BlueprintIdentifier = "4CA550A9BFF1051A21A6EA8D"
+               BuildableName = "PortalRunner.xctest"
+               BlueprintName = "PortalRunner"
+               ReferencedContainer = "container:Portal.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -69,10 +83,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "ADDA82FB24632CC2B53BD1EC"
-            BuildableName = "Skydive.app"
-            BlueprintName = "Skydive"
-            ReferencedContainer = "container:Skydive.xcodeproj">
+            BlueprintIdentifier = "014241EC4B9C32F3E2732F74"
+            BuildableName = "Portal.app"
+            BlueprintName = "Portal"
+            ReferencedContainer = "container:Portal.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -86,10 +100,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "ADDA82FB24632CC2B53BD1EC"
-            BuildableName = "Skydive.app"
-            BlueprintName = "Skydive"
-            ReferencedContainer = "container:Skydive.xcodeproj">
+            BlueprintIdentifier = "014241EC4B9C32F3E2732F74"
+            BuildableName = "Portal.app"
+            BlueprintName = "Portal"
+            ReferencedContainer = "container:Portal.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

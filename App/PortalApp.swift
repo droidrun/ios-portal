@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct SkydiveApp: App {
+struct PortalApp: App {
     @StateObject private var skydive = SkydiveController()
 
     var body: some Scene {

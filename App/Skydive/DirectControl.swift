@@ -21,10 +21,10 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         return false
     }
 
-    private static let logger = Logger(subsystem: "com.mobilerun.skydive", category: "direct")
+    private static let logger = Logger(subsystem: "com.mobilerun.portal", category: "direct")
 
     let lostMessage = "Lost control of the screen"
-    private let work = DispatchQueue(label: "com.mobilerun.skydive.direct")
+    private let work = DispatchQueue(label: "com.mobilerun.portal.direct")
     private let points: CGSize
     private let lock = NSLock()
     private var held: OpaquePointer?

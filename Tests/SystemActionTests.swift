@@ -1,5 +1,5 @@
 import XCTest
-@testable import Skydive
+@testable import Portal
 
 final class SystemActionTests: XCTestCase {
     private func action(_ keys: String...) -> SystemAction? { KeyChord.parse(keys).flatMap(SystemAction.from) }

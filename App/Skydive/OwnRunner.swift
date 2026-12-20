@@ -10,15 +10,15 @@ enum OwnRunner {
         let errorDescription: String?
     }
 
-    private static let logger = Logger(subsystem: "com.mobilerun.skydive", category: "runner")
-    private static let work = DispatchQueue(label: "com.mobilerun.skydive.runner")
+    private static let logger = Logger(subsystem: "com.mobilerun.portal", category: "runner")
+    private static let work = DispatchQueue(label: "com.mobilerun.portal.runner")
     /// The hold on the runner this app started. Only read and set on `work`.
     private static var held: OpaquePointer?
 
     /// Whether this phone was paired, which is what starting the runner here takes.
     static var ready: Bool { FileManager.default.fileExists(atPath: DirectControl.pairingFile.path) }
 
-    private static var bundleId: String { (Bundle.main.bundleIdentifier ?? "com.mobilerun.skydive") + ".runner.xctrunner" }
+    private static var bundleId: String { (Bundle.main.bundleIdentifier ?? "com.mobilerun.portal") + ".runner.xctrunner" }
 
     /// The runner, started first if none is serving.
     static func client() async throws -> RunnerClient {

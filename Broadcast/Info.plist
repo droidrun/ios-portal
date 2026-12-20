@@ -29,7 +29,7 @@
 		<key>RPBroadcastProcessMode</key>
 		<string>RPBroadcastProcessModeSampleBuffer</string>
 	</dict>
-	<key>SkydiveGroup</key>
-	<string>group.$(SKYDIVE_BUNDLE_ID)</string>
+	<key>PortalGroup</key>
+	<string>group.$(PORTAL_BUNDLE_ID)</string>
 </dict>
 </plist>

@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 @main
-struct SkydiveIsland: WidgetBundle {
+struct PortalIsland: WidgetBundle {
     var body: some Widget { ReplyActivity() }
 }
 

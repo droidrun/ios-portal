@@ -8,7 +8,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     /// iOS offers 60 frames a second while something moves. ChatGPT gains nothing from more than half.
     private static let everyNs: Int64 = 1_000_000_000 / 30
 
-    private let work = DispatchQueue(label: "com.mobilerun.skydive.broadcast")
+    private let work = DispatchQueue(label: "com.mobilerun.portal.broadcast")
     private let lock = NSLock()
     /// The newest frame not sent yet. A newer one replaces it, so a slow reader costs frames, not memory.
     private var waiting: (image: CVPixelBuffer, captureNs: Int64)?
@@ -139,6 +139,6 @@ final class SampleHandler: RPBroadcastSampleHandler {
             perform(#selector(finishBroadcastWithError(_:)), with: nil)
             return
         }
-        finishBroadcastWithError(NSError(domain: "com.mobilerun.skydive", code: 1, userInfo: [NSLocalizedFailureReasonErrorKey: why]))
+        finishBroadcastWithError(NSError(domain: "com.mobilerun.portal", code: 1, userInfo: [NSLocalizedFailureReasonErrorKey: why]))
     }
 }

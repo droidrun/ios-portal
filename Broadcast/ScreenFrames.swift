@@ -57,7 +57,7 @@ enum ScreenFrames {
 
     /// Where the app listens, or nil when the app and the extension share no folder.
     static var socketPath: String? {
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "SkydiveGroup") as? String,
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "PortalGroup") as? String,
               let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return nil }
         return folder.appendingPathComponent("screen").path
     }
