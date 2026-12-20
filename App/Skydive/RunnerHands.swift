@@ -121,7 +121,7 @@ final class RunnerHands: SkydiveDevice {
     func key(_ chord: KeyChord, done: @escaping (Outcome) -> Void) {
         if let action = SystemAction.from(chord) { return perform(action, done) }
         if let text = chord.typed { return type(text, done: done) }
-        if chord.plain, let typed = Self.plainKeys[chord.key] { return type(typed, done: done) }
+        if chord.plain, !chord.shift, let typed = Self.plainKeys[chord.key] { return type(typed, done: done) }
         var mods: [String] = []
         if chord.cmd || chord.ctrl { mods.append("cmd") }
         if chord.alt { mods.append("alt") }
@@ -146,7 +146,7 @@ final class RunnerHands: SkydiveDevice {
         }
     }
 
-    /// Keys a plain keystroke types as text, which works with the on-screen keyboard too.
+    /// Keys a keystroke with nothing held types as text, which works with the on-screen keyboard too.
     private static let plainKeys = ["enter": "\n", "backspace": "\u{8}", "tab": "\t", "space": " "]
     private static let slop = 8.0
     /// How fast a finger that is down moves to where it is sent next.

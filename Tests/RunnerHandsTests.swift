@@ -103,6 +103,13 @@ final class RunnerHandsTests: XCTestCase {
         XCTAssertEqual(fake.calls, ["key cmd+a", "key escape"])
     }
 
+    func testShiftStaysOnKeysThatOtherwiseTypeText() async {
+        _ = await press("Tab")
+        _ = await press("shift+Tab")
+        _ = await press("shift+Enter")
+        XCTAssertEqual(fake.calls, ["type \t", "key shift+tab", "key shift+enter"])
+    }
+
     func testADragUpFromTheBottomEdgeGoesHome() async {
         let outcome = await drag(220, 948, 220, 500)
         XCTAssertEqual(outcome, .done)
