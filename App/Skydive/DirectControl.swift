@@ -70,15 +70,12 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     func touch(_ points: [[Double]], lift: Bool) async throws {
         let stroke = try stroke(points)
         let last = stroke[stroke.count - 1]
-        // A second try only does what the first didn't get to.
-        var moved = false
         try await call { [self] s, err, n in
-            if !moved {
-                let code = stroke.withUnsafeBufferPointer { sd_drag(s, $0.baseAddress, $0.count, err, n) }
-                if code != 0 { return code }
-                moved = true
+            // A lift only moves a finger that is down: on a connection opened since the press it must not
+            // put one down.
+            let code = stroke.withUnsafeBufferPointer {
+                lift ? sd_lift(s, $0.baseAddress, $0.count, err, n) : sd_drag(s, $0.baseAddress, $0.count, err, n)
             }
-            let code = lift ? sd_touch(s, false, last.x, last.y, err, n) : 0
             if code == 0 { finger = lift ? nil : (last.x, last.y) }
             return code
         }

@@ -32,6 +32,7 @@ enum Job {
     Touch { touching: bool, x: u16, y: u16 },
     Stroke(Vec<(u16, u16, u32)>),
     Drag(Vec<(u16, u16, u32)>),
+    Lift(Vec<(u16, u16, u32)>),
     Key { usage: u16, down: bool },
     Button { page: u16, usage: u16, times: u32 },
     Copy(String),
@@ -135,6 +136,7 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
                 Job::Touch { touching, x, y } => l.touch(touching, x, y).await,
                 Job::Stroke(points) => l.stroke(&points).await,
                 Job::Drag(points) => l.drag(&points).await,
+                Job::Lift(points) => l.lift(&points).await,
                 Job::Key { usage, down } => l.key(usage, down).await,
                 Job::Button { page, usage, times } => l.button(page, usage, times).await,
                 Job::Copy(text) => l.copy(&text).await,
@@ -257,7 +259,7 @@ pub unsafe extern "C" fn sd_stroke(s: *mut SdSession, points: *const SdPoint, co
 }
 
 /// A stroke that doesn't lift: down at the first point, or moved there if the finger is down, and through the
-/// others at their times. `sd_touch` with `touching` false lifts it.
+/// others at their times. `sd_lift` ends it.
 ///
 /// # Safety
 /// As `sd_connect`; `points` holds `count` points.
@@ -269,6 +271,21 @@ pub unsafe extern "C" fn sd_drag(s: *mut SdSession, points: *const SdPoint, coun
     }
     let points = unsafe { std::slice::from_raw_parts(points, count) }.iter().map(|p| (p.x, p.y, p.at_ms)).collect();
     unsafe { report(s.call(Job::Drag(points)), err, err_len) }
+}
+
+/// Ends a held press: the finger that is down moves through the points at their times and lifts at the
+/// last. With no finger down only the lift is sent, so it never presses.
+///
+/// # Safety
+/// As `sd_connect`; `points` holds `count` points.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sd_lift(s: *mut SdSession, points: *const SdPoint, count: usize, err: *mut c_char, err_len: usize) -> i32 {
+    let Some(s) = (unsafe { s.as_ref() }) else { return -1 };
+    if points.is_null() || count == 0 {
+        return unsafe { report::<()>(Err("no points".into()), err, err_len) };
+    }
+    let points = unsafe { std::slice::from_raw_parts(points, count) }.iter().map(|p| (p.x, p.y, p.at_ms)).collect();
+    unsafe { report(s.call(Job::Lift(points)), err, err_len) }
 }
 
 /// A key on the HID keyboard page going down or up.

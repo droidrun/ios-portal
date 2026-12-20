@@ -16,8 +16,10 @@ int32_t sd_touch(SdSession *s, bool touching, uint16_t x, uint16_t y, char *err,
 /// Puts UTF-8 `text` on the phone's clipboard in place of what was there.
 int32_t sd_copy(SdSession *s, const char *text, char *err, size_t err_len);
 int32_t sd_stroke(SdSession *s, const SdPoint *points, size_t count, char *err, size_t err_len);
-/// A stroke that leaves the finger down; sd_touch with touching false lifts it.
+/// A stroke that leaves the finger down; sd_lift ends it.
 int32_t sd_drag(SdSession *s, const SdPoint *points, size_t count, char *err, size_t err_len);
+/// Moves the finger that is down through `points` and lifts it. With no finger down it only lifts.
+int32_t sd_lift(SdSession *s, const SdPoint *points, size_t count, char *err, size_t err_len);
 int32_t sd_key(SdSession *s, uint16_t usage, bool down, char *err, size_t err_len);
 // Pressed and let go, `times` in a row.
 int32_t sd_button(SdSession *s, uint16_t page, uint16_t usage, uint32_t times, char *err, size_t err_len);

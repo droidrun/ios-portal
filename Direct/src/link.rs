@@ -153,6 +153,16 @@ impl Link {
         Ok(())
     }
 
+    /// The finger that is down moved through the points on time and lifted at the last. With no finger down,
+    /// as on a link opened since the press, only the lift goes out: it must not press anything.
+    pub async fn lift(&mut self, points: &[(u16, u16, u32)]) -> Result<(), String> {
+        let Some(&last) = points.last() else { return Ok(()) };
+        if self.down {
+            self.drag(points).await?;
+        }
+        self.touch(false, last.0, last.1).await
+    }
+
     /// A finger put down at the first point, moved through the rest on time, and lifted at the last.
     pub async fn stroke(&mut self, points: &[(u16, u16, u32)]) -> Result<(), String> {
         let Some(&last) = points.last() else { return Ok(()) };

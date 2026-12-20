@@ -2,6 +2,7 @@
 //! usage: skydive-probe <ip> <pairing file> [steps...]
 //! Steps: services | copy:<text> | home | switcher | sleep:<ms> | tap:<x>,<y> | swipe:<x1>,<y1>,<x2>,<y2>
 //!        | touch:<x>,<y> (finger down or moved, left down) | lift:<x>,<y> (finger up) | stroke:<x>,<y>,<ms>,<x>,<y>,<ms>...
+//!        | release:<x1>,<y1>,<x2>,<y2> (the finger that is down moves and lifts; with none down, only the lift)
 //!        | press:<hex usage> | down:<hex> | up:<hex> | button:<hex page>,<hex usage>
 //!        | shot:<file.png> | shots:<count>
 //! Coordinates are 0-65535.
@@ -45,6 +46,7 @@ async fn main() {
             }
             ("touch", [x, y]) => link.touch(true, *x as u16, *y as u16).await,
             ("lift", [x, y]) => link.touch(false, *x as u16, *y as u16).await,
+            ("release", [x1, y1, x2, y2]) => link.lift(&[(*x1 as u16, *y1 as u16, 0), (*x2 as u16, *y2 as u16, 300)]).await,
             ("tap", [x, y]) => link.stroke(&[(*x as u16, *y as u16, 0), (*x as u16, *y as u16, 60)]).await,
             ("swipe", [x1, y1, x2, y2]) => {
                 let mid = (((x1 + x2) / 2) as u16, ((y1 + y2) / 2) as u16, 150);
