@@ -165,10 +165,14 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     }
 
     private func press(_ events: [(UInt16, Bool)]) async throws {
+        // A second try starts over, which would type again whatever already reached the phone.
+        var sent = 0
         try await call { s, err, n in
+            if sent > 0 { return -1 }
             for (usage, down) in events {
                 let code = sd_key(s, usage, down, err, n)
                 if code != 0 { return code }
+                sent += 1
                 usleep(4_000)
             }
             return 0
