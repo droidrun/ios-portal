@@ -113,7 +113,6 @@ final class SkydiveController: ObservableObject {
         #endif
         #if DEBUG && !targetEnvironment(simulator)
         DirectSelfCheck.runIfAsked()
-        RunnerSelfCheck.runIfAsked()
         #endif
         Task { await checkRunner() }
     }

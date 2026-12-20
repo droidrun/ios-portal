@@ -187,9 +187,7 @@ search, types and clears, opens the app switcher and Control Center, and notes h
 loud the microphone was in the app's `Documents/direct-check.txt`.
 
 Launched with `SKYDIVE_USE_RUNNER=1`, a debug build uses the runner on a phone that could be controlled
-directly. With `SKYDIVE_RUNNER_CHECK=1` as well it checks the runner it starts itself: it takes pictures
-through it, the second after 40 seconds, goes home, swipes, and stops it, with notes in
-`Documents/runner-check.txt`.
+directly, which is how to try the runner the app starts itself on iOS 27.
 
 `scripts/idevice.sh`, which the build runs, fetches idevice at the commit the library builds against into
 `Direct/vendor` and applies `Direct/idevice.patch`: upstream starts a test runner only over a connection
