@@ -70,9 +70,15 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     func touch(_ points: [[Double]], lift: Bool) async throws {
         let stroke = try stroke(points)
         let last = stroke[stroke.count - 1]
+        // A second try only does what the first didn't get to.
+        var moved = false
         try await call { [self] s, err, n in
-            var code = stroke.withUnsafeBufferPointer { sd_drag(s, $0.baseAddress, $0.count, err, n) }
-            if code == 0, lift { code = sd_touch(s, false, last.x, last.y, err, n) }
+            if !moved {
+                let code = stroke.withUnsafeBufferPointer { sd_drag(s, $0.baseAddress, $0.count, err, n) }
+                if code != 0 { return code }
+                moved = true
+            }
+            let code = lift ? sd_touch(s, false, last.x, last.y, err, n) : 0
             if code == 0 { finger = lift ? nil : (last.x, last.y) }
             return code
         }
@@ -206,18 +212,23 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         }
     }
 
-    /// Runs one request, in order. The library reopens a dropped connection, so a failure is tried once more.
+    /// Runs one request, in order. The library reopens a dropped connection, so a failure is tried once more,
+    /// unless part of the request had reached the phone: that one fails, and the session carries on.
     private func call(_ body: @escaping (OpaquePointer, UnsafeMutablePointer<CChar>, Int) -> Int32) async throws {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
             work.async { [self] in
                 guard let session else { return c.resume(throwing: Failure(errorDescription: lostMessage)) }
                 var err = [CChar](repeating: 0, count: 256)
                 var code = body(session, &err, err.count)
-                if code != 0 {
+                if code == -1 {
                     Self.logger.notice("Retrying after: \(String(cString: err), privacy: .public)")
                     code = body(session, &err, err.count)
                 }
-                if code == 0 { c.resume() } else { c.resume(throwing: Failure(errorDescription: String(cString: err))) }
+                switch code {
+                case 0: c.resume()
+                case -2: c.resume(throwing: RunnerClient.Failure.rejected(String(cString: err)))
+                default: c.resume(throwing: Failure(errorDescription: String(cString: err)))
+                }
             }
         }
     }

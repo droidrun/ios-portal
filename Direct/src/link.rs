@@ -80,6 +80,8 @@ pub struct Link {
     input: IndigoHidClient<Box<dyn ReadWrite>>,
     /// Whether the finger is down.
     down: bool,
+    /// How many touches, keys and button presses have gone out.
+    pub sent: u64,
     /// Opened the first time a screenshot is taken.
     screen: Option<ScreenCaptureServiceClient<Box<dyn ReadWrite>>>,
     /// Opened the first time text is copied.
@@ -95,7 +97,7 @@ impl Link {
             .await
             .map_err(|e| format!("input service: {e:?}"))?;
         let dead = Arc::new(Dead::default());
-        Ok(Self { tunnel, input, down: false, screen: None, clipboard: None, dead })
+        Ok(Self { tunnel, input, down: false, sent: 0, screen: None, clipboard: None, dead })
     }
 
     /// The screen as a PNG, the only format the service gives.
@@ -135,7 +137,9 @@ impl Link {
         self.input
             .send_digitizer((share(x), share(y)), None, event, DigitizerEdge::None, DigitizerTarget::MainScreen)
             .await
-            .map_err(|e| self.lost(format!("touch: {e:?}")))
+            .map_err(|e| self.lost(format!("touch: {e:?}")))?;
+        self.sent += 1;
+        Ok(())
     }
 
     /// A finger put down at the first point, or moved there if it is down, and moved through the rest on
@@ -159,7 +163,9 @@ impl Link {
     /// A keyboard key (HID keyboard page usage) going down or up.
     pub async fn key(&mut self, usage: u16, down: bool) -> Result<(), String> {
         let state = if down { ButtonState::Down } else { ButtonState::Up };
-        self.input.send_keyboard(usage.into(), state).await.map_err(|e| self.lost(format!("key: {e:?}")))
+        self.input.send_keyboard(usage.into(), state).await.map_err(|e| self.lost(format!("key: {e:?}")))?;
+        self.sent += 1;
+        Ok(())
     }
 
     /// A hardware button pressed and let go, `times` in a row: two presses of Home open the app switcher.
@@ -169,8 +175,10 @@ impl Link {
                 tokio::time::sleep(PRESS_GAP).await;
             }
             self.input.send_button(page.into(), usage.into(), ButtonState::Down).await.map_err(|e| self.lost(format!("button: {e:?}")))?;
+            self.sent += 1;
             tokio::time::sleep(Duration::from_millis(50)).await;
             self.input.send_button(page.into(), usage.into(), ButtonState::Up).await.map_err(|e| self.lost(format!("button: {e:?}")))?;
+            self.sent += 1;
         }
         Ok(())
     }

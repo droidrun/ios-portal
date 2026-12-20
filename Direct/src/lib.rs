@@ -37,7 +37,20 @@ enum Job {
     Copy(String),
 }
 
-type Reply = oneshot::Sender<Result<(), String>>;
+/// Why a request failed, and whether part of it had already reached the phone: then sending it again would
+/// do that part twice.
+struct Failed {
+    why: String,
+    partly: bool,
+}
+
+impl<T: Into<String>> From<T> for Failed {
+    fn from(why: T) -> Self {
+        Self { why: why.into(), partly: false }
+    }
+}
+
+type Reply = oneshot::Sender<Result<(), Failed>>;
 
 struct Request {
     job: Job,
@@ -59,10 +72,10 @@ unsafe impl Sync for Context {}
 type Note = Arc<dyn Fn(&str) + Send + Sync>;
 
 impl SdSession {
-    fn call(&self, job: Job) -> Result<(), String> {
+    fn call(&self, job: Job) -> Result<(), Failed> {
         let tx = self.tx.as_ref().ok_or("closed")?;
         let (reply, answer) = oneshot::channel();
-        tx.send(Request { job, reply }).map_err(|_| "closed".to_string())?;
+        tx.send(Request { job, reply }).map_err(|_| "closed")?;
         self.rt.block_on(async {
             match tokio::time::timeout(CALL_TIMEOUT, answer).await {
                 Ok(Ok(result)) => result,
@@ -103,12 +116,13 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
             match open(host, &rp_path).await {
                 Ok(l) => { link = Some(l); retry = None; }
                 Err(e) => {
-                    let _ = request.reply.send(Err(e));
+                    let _ = request.reply.send(Err(e.into()));
                     continue;
                 }
             }
         }
         let Some(l) = link.as_mut() else { continue };
+        let before = l.sent;
         let result = match request.job {
             Job::Connect => Ok(()),
             Job::Touch { touching, x, y } => l.touch(touching, x, y).await,
@@ -118,7 +132,8 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
             Job::Button { page, usage, times } => l.button(page, usage, times).await,
             Job::Copy(text) => l.copy(&text).await,
         };
-        let _ = request.reply.send(result);
+        let partly = l.sent != before;
+        let _ = request.reply.send(result.map_err(|why| Failed { why, partly }));
     }
 }
 
@@ -132,10 +147,11 @@ unsafe fn cstr<'a>(p: *const c_char) -> Option<&'a str> {
     if p.is_null() { None } else { unsafe { CStr::from_ptr(p) }.to_str().ok() }
 }
 
-unsafe fn report<T>(result: Result<T, String>, err: *mut c_char, err_len: usize) -> i32 {
+/// 0, or the reason in `err` with -1, or with -2 when part of the request had already reached the phone.
+unsafe fn report<T>(result: Result<T, Failed>, err: *mut c_char, err_len: usize) -> i32 {
     match result {
         Ok(_) => 0,
-        Err(text) => {
+        Err(Failed { why: text, partly }) => {
             if !err.is_null() && err_len > 0 {
                 let n = text.len().min(err_len - 1);
                 unsafe {
@@ -143,7 +159,7 @@ unsafe fn report<T>(result: Result<T, String>, err: *mut c_char, err_len: usize)
                     *err.add(n) = 0;
                 }
             }
-            -1
+            if partly { -2 } else { -1 }
         }
     }
 }

@@ -9,6 +9,8 @@ typedef struct { uint16_t x; uint16_t y; uint32_t at_ms; } SdPoint;
 typedef void (*SdNoteCallback)(void *ctx, const char *text);
 
 SdSession *sd_open(const char *host, const char *pairing_path, void *ctx, SdNoteCallback on_note);
+// The calls below return 0, or put the reason in `err` and return -1, or -2 when part of the request had
+// already reached the phone: sending it again would do that part twice.
 int32_t sd_connect(SdSession *s, char *err, size_t err_len);
 int32_t sd_touch(SdSession *s, bool touching, uint16_t x, uint16_t y, char *err, size_t err_len);
 /// Puts UTF-8 `text` on the phone's clipboard in place of what was there.
