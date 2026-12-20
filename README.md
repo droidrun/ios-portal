@@ -21,7 +21,7 @@ phone by itself, with no runner: see [Without the runner](#without-the-runner-io
 
 ## Run it on a Simulator
 
-Needs Xcode 16 or newer, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) only if you change `project.yml`.
+Needs Xcode 16 or newer.
 
 ```sh
 scripts/simulator.sh "iPhone 17 Pro"
@@ -174,7 +174,6 @@ away, as you would. Locking the phone isn't offered: it would end the session.
 ## Develop
 
 ```sh
-xcodegen generate   # after changing project.yml
 xcodebuild test -project Portal.xcodeproj -scheme Portal -destination "platform=iOS Simulator,name=iPhone 17 Pro"
 ```
 
