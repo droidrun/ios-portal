@@ -302,6 +302,17 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertEqual(rig.results(), Array(repeating: "succeeded", count: 5))
     }
 
+    func testNumbersTooLargeToHoldFailTheirCommand() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, #"{"type":"computer.sleep","ms":1e20}"#))
+        rig.advance(400)
+        XCTAssertEqual(rig.results(), ["failed"])
+        XCTAssertEqual((["at": 1e20] as JSON).int64("at", 7), 7)
+        XCTAssertEqual((["at": 12.9] as JSON).int64("at", 7), 12)
+    }
+
     func testInterruptsReachTheDevice() {
         let rig = Rig()
         rig.start()

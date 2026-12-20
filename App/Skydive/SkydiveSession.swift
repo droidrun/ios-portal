@@ -872,8 +872,7 @@ final class SkydiveSession {
 
     private func sleep(_ c: JSON, _ done: @escaping (Status) -> Void) {
         let raw: Any? = c["ms"] ?? c["duration_ms"] ?? (c.str("type") == "computer.wait" ? 1000 : nil)
-        guard let ms = Json.number(raw) else { return done(.failed) }
-        let wait = Int64(ms)
+        guard let ms = Json.number(raw), let wait = Json.whole(ms) else { return done(.failed) }
         if wait < 0 || wait >= Self.holdLimitMs { return done(.failed) }
         if held != nil { device.touchPaused(wait) }
         let cancel = link.after(wait) { [self] in

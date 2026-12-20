@@ -28,7 +28,8 @@ impl XCUITestListener for Started {
 }
 
 /// Launches the installed runner `bundle_id` with `env`, calls `started` once its test is running or with why
-/// it isn't, and then keeps it running until `stop` fires or the runner ends.
+/// it isn't, and then keeps it running until `stop` fires or the runner ends. `stop` ends it at any point,
+/// also while it is still starting.
 pub async fn serve(
     host: IpAddr,
     rp_path: &str,
@@ -37,6 +38,21 @@ pub async fn serve(
     ios_major: u8,
     started: impl FnOnce(Result<(), String>),
     stop: oneshot::Receiver<()>,
+) {
+    tokio::select! {
+        _ = hold(host, rp_path, bundle_id, env, ios_major, started) => {}
+        _ = stop => {}
+    }
+}
+
+/// Starts the runner and stays with it until it ends. Dropping this lets go of the runner.
+async fn hold(
+    host: IpAddr,
+    rp_path: &str,
+    bundle_id: &str,
+    env: &[(String, String)],
+    ios_major: u8,
+    started: impl FnOnce(Result<(), String>),
 ) {
     let mut tunnel = match Tunnel::open(host, rp_path).await {
         Ok(tunnel) => tunnel,
@@ -80,8 +96,5 @@ pub async fn serve(
         }
         _ = running => started(Ok(())),
     }
-    tokio::select! {
-        _ = &mut run => {}
-        _ = stop => {}
-    }
+    let _ = run.await;
 }
