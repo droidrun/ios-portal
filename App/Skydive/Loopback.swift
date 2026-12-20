@@ -10,20 +10,13 @@ enum Loopback {
     }
 
     private static let lock = NSLock()
-    private static var leftover: Task<Void, Never>?
-
-    /// Stops a tunnel left up by a run of the app that was killed, when the app starts. `start()` waits for it.
-    static func stopLeftover() {
-        let task = Task {
-            let managers = (try? await NETunnelProviderManager.loadAllFromPreferences()) ?? []
-            managers.forEach { $0.connection.stopVPNTunnel() }
-        }
-        lock.withLock { leftover = task }
-    }
+    /// The last stop, which may still be under way. `start()` waits for it, so that it can't take down the
+    /// tunnel that follows.
+    private static var stopping: Task<Void, Never>?
 
     /// Installs the VPN the first time (iOS asks the user once) and waits until it is up.
     static func start() async throws {
-        await lock.withLock { leftover }?.value
+        await lock.withLock { stopping }?.value
         let manager = try await NETunnelProviderManager.loadAllFromPreferences().first ?? NETunnelProviderManager()
         let proto = NETunnelProviderProtocol()
         proto.providerBundleIdentifier = (Bundle.main.bundleIdentifier ?? "com.mobilerun.portal") + ".tunnel"
@@ -55,9 +48,13 @@ enum Loopback {
     }
 
     static func stop() {
-        Task {
-            let managers = (try? await NETunnelProviderManager.loadAllFromPreferences()) ?? []
-            managers.forEach { $0.connection.stopVPNTunnel() }
+        lock.withLock {
+            let before = stopping
+            stopping = Task {
+                await before?.value
+                let managers = (try? await NETunnelProviderManager.loadAllFromPreferences()) ?? []
+                managers.forEach { $0.connection.stopVPNTunnel() }
+            }
         }
     }
 }

@@ -113,7 +113,8 @@ final class SkydiveController: ObservableObject {
         RunnerClient.adoptLaunchEnvironment()
         refreshAccount()
         #if !targetEnvironment(simulator)
-        Loopback.stopLeftover()
+        // A run of the app that was killed may have left its tunnel up.
+        Loopback.stop()
         #endif
         #if DEBUG && !targetEnvironment(simulator)
         DirectSelfCheck.runIfAsked()
