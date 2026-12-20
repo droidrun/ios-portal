@@ -237,6 +237,23 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }, ["tap 201,401 45"])
     }
 
+    func testADoubleTapThatEndsAfterAnInterruptionLetsNoTapFollowBlind() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(100, 200)), (10, #"{"type":"computer.double_click"}"#))
+        rig.deferTaps = true
+        rig.advance(300)
+        rig.receive(#"{"type":"computer.safety.started","check_id":"s1"}"#)
+        rig.deferTaps = false
+        rig.pendingTap?()
+        rig.receive(#"{"type":"computer.safety.finished","check_id":"s1","outcome":"allowed"}"#)
+        rig.advance(500)
+        rig.ready((10, move(300, 300)), (10, click))
+        rig.advance(500)
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }, ["tap 201,401 45", "tap 201,401 45"])
+    }
+
     func testATapPlannedOnAnOlderPictureThanTheLastTapIsSkipped() {
         let rig = Rig()
         rig.start()

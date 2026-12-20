@@ -705,7 +705,7 @@ final class SkydiveSession {
                 device.tap(x, y, holdMs: Self.tapMs) { [self] secondTap in
                     chainStamp = nil
                     lastTap = nil
-                    settled(secondTap, tapOn: picture, then: done)
+                    settled(secondTap, tapOn: epoch == runEpoch ? picture : nil, then: done)
                 }
             }
         }
