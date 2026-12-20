@@ -371,6 +371,24 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertFalse(rig.actions.contains { $0.hasPrefix("move") })
     }
 
+    func testAHeldFingerLetGoByAnInterruptionLeavesItsPictureOutOfDate() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.ready((10, move(10, 10)), (10, drag), (10, move(20, 30)))
+        rig.advance(100)
+        rig.receive(#"{"type":"computer.safety.started","check_id":"s1"}"#)
+        rig.receive(#"{"type":"computer.safety.finished","check_id":"s1","outcome":"allowed"}"#)
+        XCTAssertEqual(rig.actions.last { !$0.hasPrefix("banner") }, "cancel")
+        rig.ready((10, move(300, 300)), (10, click))
+        rig.advance(500)
+        XCTAssertFalse(rig.actions.contains { $0.hasPrefix("tap") })
+        rig.picture(11)
+        rig.ready((11, move(300, 300)), (11, click))
+        rig.advance(500)
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 1)
+    }
+
     func testStopLetsGoOfAPressStillOnItsWay() {
         let rig = Rig()
         rig.start()

@@ -523,8 +523,7 @@ final class SkydiveSession {
             s.cancel()
             s.done(.skipped)
         }
-        held?.cancel()
-        held = nil
+        letGo()
         // Also lets go of a press still on its way, before its result reached the session.
         device.touchCancel()
         chainStamp = nil
@@ -533,16 +532,23 @@ final class SkydiveSession {
         pointerY = .nan
     }
 
+    /// Lifts the finger a press holds down. What it did to the screen is in no picture yet.
+    private func letGo() {
+        guard let h = held else { return }
+        h.cancel()
+        held = nil
+        device.touchCancel()
+        pictures.inputDone(link.nowNs())
+    }
+
     // MARK: - Commands
 
     private func execute(_ r: Ready, _ done: @escaping (Status) -> Void) {
         let c = r.command
         let type = c.str("type")
         let picture = r.stamp.flatMap { pictures.find($0) }
-        if let h = held, type != "computer.move" && type != "computer.sleep" && type != "computer.release" {
-            h.cancel()
-            held = nil
-            device.touchCancel()
+        if held != nil, type != "computer.move" && type != "computer.sleep" && type != "computer.release" {
+            letGo()
             return done(.failed)
         }
         if !modifiers.isEmpty && !Self.keyTypes.contains(type) && type != "computer.sleep" { return done(.failed) }
@@ -722,15 +728,12 @@ final class SkydiveSession {
             // Interrupted while pressing: let go rather than leave a stale drag held.
             if outcome == .done && (closed || epoch != runEpoch) {
                 device.touchCancel()
+                pictures.inputDone(link.nowNs())
                 return done(.skipped)
             }
             if outcome == .done {
                 let cancel = link.after(Self.holdLimitMs) { [self] in
-                    if held != nil {
-                        device.touchCancel()
-                        held = nil
-                        interrupt("held too long")
-                    }
+                    if held != nil { interrupt("held too long") }
                 }
                 held = Held(anchor: picture, x: x, y: y, cancel: cancel)
             }
