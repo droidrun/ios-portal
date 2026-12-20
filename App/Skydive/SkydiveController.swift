@@ -309,7 +309,11 @@ final class SkydiveController: ObservableObject {
             if speakReplies { startVoice() }
             let hands = RunnerHands(client: client, width: info.width, height: info.height)
             hands.onBanner = { [weak self] in self?.label = $0.isEmpty ? nil : $0 }
-            hands.onLost = { [weak self] in self?.finish(client.lostMessage, accessDenied: false) }
+            // A request still out when the session ended may fail later: that isn't the next session's loss.
+            hands.onLost = { [weak self] in
+                guard let self, mine == self.attempt else { return }
+                self.finish(client.lostMessage, accessDenied: false)
+            }
             self.hands = hands
             let session = SkydiveSession(voice: true, sessionId: answer.sessionId, pictures: pictures, device: hands, link: self)
             self.session = session
