@@ -16,6 +16,8 @@ final class RunnerHands: SkydiveDevice {
     private var held: (startNs: Int64, points: [[Double]], pausedMs: Int64, live: Bool)?
     /// The last change to a live press, so the next one follows it.
     private var lastTouch: Task<Void, Never>?
+    /// Whether a live press was sent to the screen and not lifted since.
+    private var down = false
 
     init(client: ScreenControl, width: Double, height: Double) {
         self.client = client
@@ -48,8 +50,10 @@ final class RunnerHands: SkydiveDevice {
             && !SystemAction.startsAtEdge(CGPoint(x: at[0], y: at[1]), width: Double(width), height: Double(height))
         held = (uptimeNs(), [at], 0, live)
         guard live else { return done(.done) }
+        let mine = turn
         touch([at], lift: false) { [self] outcome in
-            if outcome != .done { held = nil }
+            // After an interruption `held` is no longer this press, and may be the next one.
+            if outcome != .done, turn == mine { held = nil }
             done(outcome)
         }
     }
@@ -159,9 +163,12 @@ final class RunnerHands: SkydiveDevice {
     /// One change to a live press, after the one before it: a lift must never overtake its press.
     private func touch(_ points: [[Double]], lift: Bool, _ done: @escaping (Outcome) -> Void) {
         let before = lastTouch
-        let client = client
+        let (client, at) = (client, turn)
         lastTouch = Task { @MainActor in
             await before?.value
+            // Interrupted before it got to start: it must not reach the screen, which leaves nothing to lift.
+            if lift ? !down : turn != at { return done(.refused) }
+            down = !lift
             do {
                 try await client.touch(points, lift: lift)
                 done(.done)

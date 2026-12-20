@@ -166,6 +166,19 @@ final class RunnerHandsTests: XCTestCase {
         XCTAssertEqual(fake.calls, ["touch 100,400", "lift 100,400", "touch 50,500"])
     }
 
+    func testAPressInterruptedBeforeItLandsNeverReachesTheScreen() async {
+        fake.holding = true
+        var first: Outcome?
+        hands.touchDown(100, 400) { first = $0 }
+        hands.interrupted()
+        let second = await down(50, 500)
+        XCTAssertEqual([first, second], [.refused, .done])
+        XCTAssertEqual(fake.calls, ["touch 50,500"])
+        let lifted = await withCheckedContinuation { c in hands.touchUp { c.resume(returning: $0) } }
+        XCTAssertEqual(lifted, .done)
+        XCTAssertEqual(fake.calls, ["touch 50,500", "lift 50,500"])
+    }
+
     func testACancelledPressIsLiftedEvenBeforeItLands() async {
         fake.holding = true
         hands.touchDown(100, 400) { _ in }
