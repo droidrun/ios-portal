@@ -740,13 +740,12 @@ final class SkydiveSession {
         let runEpoch = epoch
         device.tap(x, y, holdMs: Self.tapMs) { [self] first in
             if first != .done { return done(status(first)) }
+            // The first tap reached the screen, whatever becomes of the second.
+            pictures.inputDone(link.nowNs())
             _ = link.after(Self.doubleTapGapNs / 1_000_000 + 20) { [self] in
                 if closed { return }
                 // The first tap may have opened a protected screen, or the turn may have moved on.
-                if epoch != runEpoch || !device.canControl() {
-                    pictures.inputDone(link.nowNs())
-                    return done(.skipped)
-                }
+                if epoch != runEpoch || !device.canControl() { return done(.skipped) }
                 device.tap(x, y, holdMs: Self.tapMs) { [self] secondTap in
                     chainStamp = nil
                     lastTap = nil

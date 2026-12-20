@@ -35,6 +35,8 @@ private final class Rig: SkydiveDevice, SkydiveLink {
     var deferTaps = false
     var pendingTap: (() -> Void)?
     var swipeOutcome = Outcome.done
+    /// How the next taps end, in order; the ones after them succeed.
+    var tapOutcomes: [Outcome] = []
     let pictures = Pictures(settleNs: 0)
     private var ids = 0
     private var batch = 0
@@ -57,7 +59,8 @@ private final class Rig: SkydiveDevice, SkydiveLink {
     func tap(_ x: Float, _ y: Float, holdMs: Int64, done: @escaping (Outcome) -> Void) {
         actions.append("tap \(Int(x)),\(Int(y)) \(holdMs)")
         now += holdMs * Self.ms
-        if deferTaps { pendingTap = { done(.done) } } else { done(.done) }
+        let outcome = tapOutcomes.isEmpty ? Outcome.done : tapOutcomes.removeFirst()
+        if deferTaps { pendingTap = { done(outcome) } } else { done(outcome) }
     }
 
     func touchDown(_ x: Float, _ y: Float, done: @escaping (Outcome) -> Void) {
@@ -458,6 +461,25 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertEqual(rig.actions.count, 1)
         XCTAssertTrue(rig.actions[0].hasPrefix("swipe 540,1158->540,558"))
         XCTAssertEqual(rig.results(), ["succeeded", "skipped"])
+    }
+
+    func testADoubleTapWhoseSecondTapFailsLeavesItsPictureOutOfDate() {
+        for second in [Outcome.refused, .invalid] {
+            let rig = Rig()
+            rig.start()
+            rig.picture(10)
+            rig.tapOutcomes = [.done, second]
+            rig.ready((10, move(100, 200)), (10, #"{"type":"computer.double_click"}"#))
+            rig.advance(500)
+            XCTAssertEqual(rig.results(), ["succeeded", second == .refused ? "skipped" : "failed"])
+            rig.ready((10, move(300, 300)), (10, click))
+            rig.advance(500)
+            XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 2)
+            rig.picture(11)
+            rig.ready((11, move(300, 300)), (11, click))
+            rig.advance(500)
+            XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 3)
+        }
     }
 
     func testAnInputThatFailedPartwayLeavesItsPictureOutOfDate() {
