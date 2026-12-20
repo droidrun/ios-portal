@@ -1,15 +1,11 @@
 import Foundation
-import Security
 
-/// Talks to the XCTest runner, which sees the screen and touches it for the app.
-/// A runner started from a Mac launches the app with its port and token, and the app keeps them for later
-/// launches. A runner the app starts itself gets the app's token.
+/// Talks to the XCTest runner, which sees the screen and touches it for the app on a Simulator.
+/// The runner launches the app with its port and token; the app keeps them for later launches.
 final class RunnerClient: Sendable {
     struct Info {
         let width: Double
         let height: Double
-        /// Whether the app started the runner itself.
-        var own = false
     }
 
     struct Frame {
@@ -59,24 +55,11 @@ final class RunnerClient: Sendable {
         UserDefaults.standard.set(Int(env["SKYDIVE_RUNNER_PORT"] ?? "") ?? 6643, forKey: portKey)
     }
 
-    static func configured(_ defaults: UserDefaults = .standard) -> RunnerClient? {
-        guard let token = defaults.string(forKey: tokenKey) else { return nil }
-        let port = defaults.integer(forKey: portKey)
+    static func configured() -> RunnerClient? {
+        guard let token = UserDefaults.standard.string(forKey: tokenKey) else { return nil }
+        let port = UserDefaults.standard.integer(forKey: portKey)
         return RunnerClient(port: port > 0 ? port : 6643, token: token)
     }
-
-    /// The client for a runner the app starts itself: the token is made here the first time.
-    static func own(_ defaults: UserDefaults = .standard) -> RunnerClient {
-        if let client = configured(defaults) { return client }
-        var bytes = [UInt8](repeating: 0, count: 32)
-        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
-        let token = bytes.map { String(format: "%02x", $0) }.joined()
-        defaults.set(token, forKey: tokenKey)
-        return RunnerClient(port: 6643, token: token)
-    }
-
-    /// What the runner needs to be started with so that this client reaches it.
-    var environment: String { "SKYDIVE_RUNNER_TOKEN=\(token)\nSKYDIVE_RUNNER_PORT=\(port)" }
 
     func info() async throws -> Info {
         let (data, _) = try await call("GET", "/info")
@@ -84,12 +67,7 @@ final class RunnerClient: Sendable {
               let w = Json.number(o["width"]), let h = Json.number(o["height"]), w > 0, h > 0 else {
             throw Failure.rejected("The control runner sent an unreadable answer")
         }
-        return Info(width: w, height: h, own: o["own"] as? Bool ?? false)
-    }
-
-    /// Ends a runner the app started itself, which takes "Automation Running" off the screen.
-    func stop() async throws {
-        _ = try await call("POST", "/stop")
+        return Info(width: w, height: h)
     }
 
     /// The current screen, scaled to the picture size, as BGRA rows.

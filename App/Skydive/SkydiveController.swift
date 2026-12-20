@@ -35,10 +35,8 @@ final class SkydiveController: ObservableObject {
     @Published private(set) var email: String?
     @Published private(set) var signInError: String?
     @Published private(set) var runner: RunnerState = .checking
-    /// The phone is set up to be controlled without the runner.
+    /// The phone is set up to be controlled through its own services.
     @Published private(set) var direct = false
-    /// Whether the app starts the control runner itself when a session begins.
-    @Published private(set) var ownRunner = false
     @Published private(set) var muted = false
     @Published private(set) var label: String?
     /// A session is waiting for the user to start sharing the screen.
@@ -163,13 +161,8 @@ final class SkydiveController: ObservableObject {
             runner = .ready
             return
         }
-        ownRunner = Control.ownRunner
-        if ownRunner {
-            runner = .ready
-            return
-        }
-        guard let client = RunnerClient.configured() else {
-            runner = .missing("Start the control runner from your Mac")
+        guard let client = Control.pick() as? RunnerClient else {
+            runner = .missing(Control.setUp)
             return
         }
         do {
@@ -269,12 +262,9 @@ final class SkydiveController: ObservableObject {
             let allowed = await AVAudioApplication.requestRecordPermission()
             try still(mine)
             guard allowed else { return finish("Skydive needs the microphone to hear you", accessDenied: false) }
-            let picked = try await Control.pick()
-            // Stopped while the control was being set up: nothing else knows about it yet.
-            guard mine == attempt else { picked?.close(); return }
-            guard let client = picked else {
-                runner = .missing("Start the control runner from your Mac")
-                return finish("Start the control runner from your Mac first", accessDenied: false)
+            guard let client = Control.pick() else {
+                runner = .missing(Control.setUp)
+                return finish(Control.setUp, accessDenied: false)
             }
             control = client
             let info: RunnerClient.Info

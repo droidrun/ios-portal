@@ -4,39 +4,51 @@ An iPhone and iPad app with one job: talk to ChatGPT while it sees your screen a
 It is the ChatGPT Skydive card from the Android [Mobilerun Portal](https://github.com/droidrun/mobilerun-portal),
 on iOS.
 
-iOS doesn't let an app see or touch other apps, so iOS Portal comes in two parts:
+iOS doesn't let an app see or touch other apps. The app (`App/`) holds the sign-in with ChatGPT, the voice
+session (WebRTC: microphone, ChatGPT's voice, the screen as H.264 video, commands over a data channel) and the
+session logic, ported from the Android Portal. For the screen and the touches it uses what iOS has for
+developers:
 
-- **The app** (`App/`): sign-in with ChatGPT, the voice session (WebRTC: microphone, ChatGPT's voice, the
-  screen as H.264 video, commands over a data channel) and the session logic, ported from the Android Portal.
-- **The control runner** (`Runner/`): an XCTest UI-test bundle that takes screenshots and synthesizes
-  touches and typing for the app, the way WebDriverAgent does. A Mac with Xcode starts it, or on a paired
-  phone the app does. It listens on `127.0.0.1:6643` only, and answers only the app, with which it shares
-  a token.
+- **Touches and keys** go through the phone's own developer services, the ones Xcode uses from a Mac. The
+  app reaches them from the phone itself, after a one-time pairing from a Mac.
+- **The screen** is shared with the app the way a video call shares it: you tap **Start Sharing** when a
+  session starts.
 
-The runner is a plain screen-and-input service, so another voice or vision model can drive the phone through it too.
+## Set it up on an iPhone or iPad
 
-After a one-time pairing from a Mac the app needs no Mac again. On iOS 27 and later it then controls the
-phone by itself, with no runner: see [Without the runner](#without-the-runner-ios-27). Below iOS 27 it
-[starts the runner itself](#the-runner-without-a-mac).
-
-## Run it on a Simulator
-
-Needs Xcode 16 or newer.
+You need a Mac with Xcode 27, [Rust](https://rustup.rs) with `rustup target add aarch64-apple-ios`, and an
+Apple developer team with the Network Extensions capability (free personal teams don't have it). The phone
+needs iOS 18 or newer and Developer Mode on. Connect it, unlock it, and run:
 
 ```sh
-scripts/simulator.sh "iPhone 17 Pro"
+DEVELOPMENT_TEAM=<your team id> scripts/device.sh <device udid>   # builds the app and installs it
+scripts/pair.sh <device udid>                                      # once: the phone asks you to trust the Mac
 ```
 
-This builds the app and the runner, starts the runner on that Simulator and opens the app, which the
-phone lists as **iOS Portal**. Keep it running:
-`Ctrl-C` stops the runner. Then in the app:
+Then, in the app, which the phone lists as **iOS Portal**:
 
 1. Tap **Sign in with ChatGPT** and sign in with an account that has Skydive.
-2. Tap **Talk to ChatGPT** and allow the microphone. The app goes to the home screen and listens.
+2. Tap **Talk to ChatGPT** and allow the microphone. The first session asks to add a VPN configuration.
+   Every session asks to share the screen: tap **Start Sharing**. The app goes to the home screen and listens.
 3. Say what you want done, for example "open Calculator and work out 12 times 34".
 
+The card says **Controls this iPhone directly** once the phone is paired, and from then on no Mac is needed.
+A restart is the exception: the services come from the developer disk image that Xcode puts on the phone,
+and a restart removes it until the phone next meets the Mac.
+
+This has run on iOS 27.2 only. On iOS 18 to 26 the app takes the same route, and that hasn't been tried on
+a phone. From a Mac those versions take the same touches and keys once Xcode 27's developer disk image is on
+the phone; whether they let the app reach the services from the phone itself isn't known.
+
+If `com.mobilerun.portal` is taken for your team, add `PORTAL_BUNDLE_ID=<your own id>` to both commands. The
+app and its screen-sharing extension share an app group, `group.<bundle id>`, which Xcode adds to your team
+by itself. If `xcodebuild` says **No Accounts** although Xcode is signed in, pick your team for each target
+in Xcode and build there once: the command line then finds the profiles Xcode made.
+
+## Use it
+
 The card shows what ChatGPT is doing, and its replies are read aloud. Come back to the app to stop, or to
-turn the microphone off. A session ends after 30 minutes, when ChatGPT hangs up, or when the runner stops.
+turn the microphone off. A session ends after 30 minutes, when ChatGPT hangs up, or when you stop sharing the screen.
 Taps that ChatGPT plans on one picture of the screen, as on a keypad, run one after another. Anything else
 it asks for after an input waits until it has seen the screen again.
 
@@ -55,62 +67,20 @@ over the app in front. Turn it off with **Show replies in the Dynamic Island** i
 Screen only says that a session is running. The first time, iOS asks there whether to allow Live Activities
 from iOS Portal: allow it to keep the replies in the island.
 
-## Run it on an iPhone or iPad
+## How it controls the phone
 
-Connect the device, unlock it, and turn on Developer Mode. Then:
+iOS has developer services that send touches and keys. Xcode uses them from a Mac; iOS Portal uses them
+from the phone itself. They refuse connections from the phone's own addresses, so the app brings up a small
+VPN that never leaves the phone (`Tunnel/`): it sends anything addressed to `10.7.0.1` straight back. Through
+it the app pairs with the phone's RemotePairing service, opens a tunnel, and drives the input service
+(`Direct/`, Rust, on [idevice](https://github.com/jkcoxson/idevice)).
 
-```sh
-DEVELOPMENT_TEAM=<your team id> scripts/device.sh <device udid>
-```
+ChatGPT sees the screen as video you share with the app. A broadcast extension (`Broadcast/`) passes the
+screen to the app, up to 30 frames a second, through a folder the two share.
 
-If `com.mobilerun.portal` is taken for your team, add `PORTAL_BUNDLE_ID=<your own id>`.
-The runner keeps working while the phone is unplugged, until it is stopped or the phone restarts.
-
-Device builds need the Network Extensions capability on your team (free personal teams don't have it) and
-[Rust](https://rustup.rs) with `rustup target add aarch64-apple-ios`, for the direct-control library below.
-The app and its screen-sharing extension also share an app group, `group.<bundle id>`, which Xcode adds to
-your team by itself. If `xcodebuild` says **No Accounts** although Xcode is signed in, pick your team for
-each target in Xcode and build there once: the command line then finds the profiles Xcode made.
-
-### The runner without a Mac
-
-Once the phone is paired (`scripts/pair.sh`, described below), the app starts the runner itself. When a
-session begins it reaches the phone's own test service through its on-phone VPN and the pairing file, and
-has it launch the installed runner the way Xcode does from a Mac. That takes about a second, and the card
-says **Starts its control runner when you talk**. iOS ends a runner about half a minute after whoever
-started it lets go, so the app holds the connection, and the VPN, for the whole session; when the session
-ends the runner stops and "Automation Running" goes with it.
-
-This has run on iOS 27.2 only, where a development switch makes a phone that could be controlled directly
-use the runner (see [Develop](#develop)). It hasn't been tried on iOS 26 or older, where pairing and the
-tunnel may work differently.
-
-## Without the runner (iOS 27)
-
-iOS 27 has developer services that send touches and keys and stream the screen. Xcode's Device Hub uses them
-from a Mac; iOS Portal uses them from the phone itself. They refuse connections from the phone's own addresses,
-so the app brings up a small VPN that never leaves the phone (`Tunnel/`): it sends anything addressed to
-`10.7.0.1` straight back. Through it the app pairs with the phone's RemotePairing service, opens a tunnel, and
-drives the touch and keyboard services (`Direct/`, Rust, on [idevice](https://github.com/jkcoxson/idevice)).
-
-ChatGPT sees the screen as video you share with the app, the way a video call shares it. When a session
-starts iOS shows its Screen Sharing sheet: tap **Start Sharing**. A broadcast extension (`Broadcast/`) then
-passes the screen to the app, up to 30 frames a second, through a folder the two share.
-
-Set up once, with the phone connected and unlocked, and the app installed:
-
-```sh
-scripts/pair.sh <device udid>
-```
-
-The phone asks you to trust the Mac; the script then copies a pairing file into the app. The first session
-asks to add a VPN configuration, and every session asks to share the screen. After that the app shows
-**Controls this iPhone directly** and needs no Mac.
-The runner is still used on the Simulator, on iOS below 27, and when no
-pairing file is there. A paired phone below iOS 27 starts it by itself.
-
-The pairing file gives control of the phone to whoever holds it. It stays inside the app, out of backups, and
-`scripts/pair.sh` deletes its own copy. Delete the app to remove it.
+`scripts/pair.sh` makes the pairing file and copies it into the app. The file gives control of the phone to
+whoever holds it. It stays inside the app, out of backups, and the script deletes its own copy. Delete the
+app to remove it.
 
 What to know:
 
@@ -133,6 +103,20 @@ What to know:
 `Direct/target/release/skydive-probe`, built with `cargo build --release` in `Direct/`, checks a paired phone from a
 Mac over the network with a pairing file: it runs input steps and takes screenshots.
 
+## Run it on a Simulator
+
+A Simulator has none of those services, so there a control runner (`Runner/`) sees and touches the screen:
+an XCTest UI-test bundle that takes screenshots and synthesizes touches and typing, the way WebDriverAgent
+does. It listens on `127.0.0.1:6643` only, and answers only the app, to which it hands a token.
+
+```sh
+scripts/simulator.sh "iPhone 17 Pro"
+```
+
+This builds the app and the runner, starts the runner on that Simulator and opens the app. Keep it running:
+`Ctrl-C` stops the runner. Sign in and talk as on a phone; nothing asks for a VPN or the screen. While the
+runner runs, the Simulator shows "Automation Running".
+
 ## Home, back and the app switcher
 
 A phone does these with a button or an edge swipe, and ChatGPT is told it drives a Mac, so the app turns
@@ -145,27 +129,23 @@ what it asks for into the phone's action:
 | Cmd+[, or a drag in from the left edge | Back |
 | Cmd+Space | Search |
 | A drag down from the top edge | Notification Center, or Control Center from the right corner |
-| Volume up or down keys | Volume buttons (direct control only) |
+| Volume up or down keys | Volume buttons (not on a Simulator) |
 
 Closing an app means leaving it. To quit one for good, ChatGPT opens the app switcher and swipes its card
 away, as you would. Locking the phone isn't offered: it would end the session.
 
 ## Limits
 
-- On a phone that isn't paired the runner has to be started from a Mac each time. There is no App Store
-  build.
-- While the runner runs, iOS shows "Automation Running" on screen. Apps can't hide it; it goes away when
-  the runner stops: with the session if the app started it, else with `Ctrl-C` on the Mac or by holding
-  both volume buttons on the phone.
+- There is no App Store build: the app is built and paired from a Mac.
 - No drawing on screen: iOS can't draw over other apps, so the session doesn't offer it to ChatGPT, and
   refuses the lines and boxes it sends anyway. Text it places on screen is read aloud instead.
-- With direct control the phone stays awake while a session runs. If you lock it yourself, or with the
-  runner when Auto-Lock does, ChatGPT sees a black screen until you unlock it.
+- The phone stays awake while a session runs. If you lock it yourself, ChatGPT sees a black screen until
+  you unlock it.
 - Saying "stop talking" doesn't stop a reply that is being read: ChatGPT doesn't know its text is spoken.
   Stop the session or turn the volume down.
-- Portrait only. With the runner a press or drag is played back in one go when ChatGPT lets go, so a menu
-  that opens on a long press shows only afterwards. With direct control the finger goes down when ChatGPT
-  presses and stays down, except for swipes from a screen edge, which are still played back at the end.
+- Portrait only. The finger goes down when ChatGPT presses and stays down, except for swipes from a screen
+  edge, which are played back when it lets go. On a Simulator every press or drag is played back that way,
+  so a menu that opens on a long press shows only afterwards.
 - Hardware-key shortcuts (Cmd+A, arrows) need a text field that takes hardware keys.
 - Replies are played outside WebRTC's voice processing, so the microphone picks them up while it stays on.
   ChatGPT didn't answer its own voice in testing; pausing the microphone rules it out, but then anything
@@ -178,19 +158,12 @@ xcodebuild test -project Portal.xcodeproj -scheme Portal -destination "platform=
 ```
 
 The unit tests cover the session logic, key parsing, system actions, picture stamps, signaling, the direct
-backend's key map, and the frames of a shared screen. `cargo test --lib` in `Direct/`, after
-`scripts/idevice.sh`, covers how finger paths are smoothed.
+backend's key map, and the frames of a shared screen. `cargo test --lib` in `Direct/` covers how finger
+paths are smoothed.
 
 A debug build launched with `SKYDIVE_DIRECT_CHECK=1` checks direct control on the phone: it goes home, opens
 search, types and clears, opens the app switcher and Control Center, and notes how each step went and how
 loud the microphone was in the app's `Documents/direct-check.txt`.
-
-Launched with `SKYDIVE_USE_RUNNER=1`, a debug build uses the runner on a phone that could be controlled
-directly, which is how to try the runner the app starts itself on iOS 27.
-
-`scripts/idevice.sh`, which the build runs, fetches idevice at the commit the library builds against into
-`Direct/vendor` and applies `Direct/idevice.patch`: upstream starts a test runner only over a connection
-it opens itself, and the patch lets it use the tunnel the app already has.
 
 Don't judge speed or smoothness while a log stream from a Mac (Console, `idevicesyslog`) is attached to the
 phone: the stream alone keeps more than one of its cores busy and makes its animations stutter.

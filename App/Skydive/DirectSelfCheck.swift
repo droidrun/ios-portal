@@ -20,7 +20,7 @@ enum DirectSelfCheck {
             lines.append(line)
             try? lines.joined(separator: "\n").write(to: URL.documentsDirectory.appending(path: "direct-check.txt"), atomically: true, encoding: .utf8)
         }
-        guard DirectControl.ready else { return note("not set up: no pairing file, or iOS below 27") }
+        guard DirectControl.ready else { return note("not set up: no pairing file") }
         let task = UIApplication.shared.beginBackgroundTask()
         defer { UIApplication.shared.endBackgroundTask(task) }
         let control = DirectControl()

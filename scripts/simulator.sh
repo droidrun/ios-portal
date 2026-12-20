@@ -1,5 +1,6 @@
 #!/bin/bash
 # Builds iOS Portal and its control runner for a Simulator, launches the app and keeps the runner serving.
+# A Simulator has none of the services a phone is controlled through, so the runner sees and touches the screen there.
 # Usage: scripts/simulator.sh ["iPhone 17 Pro" | <simulator udid>]   (Ctrl-C stops the runner)
 set -euo pipefail
 cd "$(dirname "$0")/.."

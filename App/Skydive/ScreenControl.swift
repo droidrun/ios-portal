@@ -1,6 +1,6 @@
 import Foundation
 
-/// What touches the screen for a session: the XCTest runner, or the phone's own services.
+/// What touches the screen for a session: the phone's own services, or on a Simulator the XCTest runner.
 protocol ScreenControl: AnyObject, Sendable {
     /// Shown when it stops answering mid-session.
     var lostMessage: String { get }
@@ -46,53 +46,39 @@ extension RunnerClient: ScreenControl {
         try await home()
         return true
     }
-    /// A runner the app started is stopped with the session; one started from a Mac stays for the next.
-    func close() {
-        #if !targetEnvironment(simulator)
-        OwnRunner.stop(self)
-        #endif
-    }
+    func close() {}
 }
 
 extension RunnerClient: ScreenCamera {}
 
 enum Control {
-    /// Direct control when this phone is set up for it, else the runner, started here if the phone can.
+    /// A phone is controlled through its own services once it is paired. A Simulator has no such services,
+    /// so there the runner does it.
     @MainActor
-    static func pick() async throws -> ScreenControl? {
-        #if !targetEnvironment(simulator)
-        // Both ways of controlling a paired phone use the pairing file.
-        DirectControl.guardPairingFile()
-        if direct { return DirectControl() }
-        if OwnRunner.ready { return try await OwnRunner.client() }
-        #endif
+    static func pick() -> ScreenControl? {
+        #if targetEnvironment(simulator)
         return RunnerClient.configured()
+        #else
+        DirectControl.guardPairingFile()
+        return DirectControl.ready ? DirectControl() : nil
+        #endif
     }
 
+    /// Whether this phone is set up to be controlled through its own services.
     static var direct: Bool {
         #if targetEnvironment(simulator)
         return false
         #else
-        return DirectControl.ready && !usesRunner
+        return DirectControl.ready
         #endif
     }
 
-    /// Whether the app starts the runner itself when a session begins.
-    static var ownRunner: Bool {
+    /// What is still to do where nothing can control the screen yet.
+    static var setUp: String {
         #if targetEnvironment(simulator)
-        return false
+        return "Start the control runner from your Mac"
         #else
-        return !direct && OwnRunner.ready
+        return "Pair this iPhone from your Mac first"
         #endif
     }
-
-    /// Development switch: launched with SKYDIVE_USE_RUNNER=1, a phone that could be controlled directly
-    /// uses the runner.
-    private static let usesRunner: Bool = {
-        #if DEBUG
-        return ProcessInfo.processInfo.environment["SKYDIVE_USE_RUNNER"] == "1"
-        #else
-        return false
-        #endif
-    }()
 }

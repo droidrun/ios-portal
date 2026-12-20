@@ -3,8 +3,8 @@ import Foundation
 import os
 import UIKit
 
-/// Controls this phone through its own iOS 27 developer services, with no runner and no Mac: the app reaches
-/// them through its loopback VPN with a pairing file made once from a Mac (scripts/pair.sh).
+/// Controls this phone through its own developer services, with no Mac: the app reaches them through its
+/// loopback VPN with a pairing file made once from a Mac (scripts/pair.sh).
 /// It touches the screen and doesn't see it: the services' screenshots take most of a second each, and while
 /// they stream the screen as video iOS silences every app's microphone, as it does for iPhone Mirroring.
 /// The user shares the screen with the app instead (`ScreenFeed`).
@@ -16,10 +16,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     /// The pairing file scripts/pair.sh copies in. It gives control of this phone: never log or share it.
     static let pairingFile = URL.documentsDirectory.appending(path: "direct-pairing.plist")
 
-    static var ready: Bool {
-        if #available(iOS 27, *) { return FileManager.default.fileExists(atPath: pairingFile.path) }
-        return false
-    }
+    static var ready: Bool { FileManager.default.fileExists(atPath: pairingFile.path) }
 
     private static let logger = Logger(subsystem: "com.mobilerun.portal", category: "direct")
 
