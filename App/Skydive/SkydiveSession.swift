@@ -73,8 +73,11 @@ final class SkydiveSession {
     /// Silence from ChatGPT that separates one answer from the next.
     static let answerGapMs: Int64 = 2_000
     static let holdLimitMs: Int64 = 10_000
-    /// The server ended a session over one message with 46 results; it has taken messages with 19.
+    /// The server turns down a message with 46 results; it has taken messages with 25.
     static let resultsPerMessage = 16
+    /// It also turns down messages while too many earlier ones wait for its receipt, so results that follow
+    /// closely go out together.
+    static let resultsGapMs: Int64 = 25
     static let tapMs: Int64 = 45
     static let longPressMs: Int64 = 600
     static let doubleTapGapNs: Int64 = 60_000_000
@@ -158,6 +161,8 @@ final class SkydiveSession {
     private var pointerY = Float.nan
     private var held: Held?
     private var outbox: [JSON] = []
+    private var lastResultsNs: Int64?
+    private var laterFlush: (() -> Void)?
     private var batching = 0
     private var modifiers: [String] = []
     private var modifierBudget: (() -> Void)?
@@ -264,7 +269,9 @@ final class SkydiveSession {
     private func finish(_ message: String?, accessDenied: Bool, sendClose: Bool) {
         if closed { return }
         interrupt("session end")
-        flush()
+        flush(all: true)
+        laterFlush?()
+        laterFlush = nil
         closed = true
         handshake?()
         handshake = nil
@@ -339,6 +346,14 @@ final class SkydiveSession {
         let message = error?.str("message") ?? m.str("message")
         // Its own words say what it objected to.
         link.log("Server error \(code): \(message.prefix(200))")
+        // Once a session runs, an error turns down one message or drops what ChatGPT had planned, and ChatGPT
+        // looks again. The server closes a session itself when it is over. A refused instruction still ends it.
+        let named = error?.str("client_event_id") ?? m.str("client_event_id")
+        if active, pending.map({ $0.eventId != named }) ?? true {
+            interrupt("server error")
+            pump()
+            return
+        }
         let early = !active && pending == nil
         let words = "\(code) \(message)".replacingOccurrences(of: "[^A-Za-z']+", with: " ", options: .regularExpression)
         let denied = early && Signaling.deniesAccess(words)
@@ -502,11 +517,22 @@ final class SkydiveSession {
         if batching == 0 { flush() }
     }
 
-    private func flush() {
-        var rest = outbox[...]
-        outbox = []
-        while !rest.isEmpty {
-            let part = Array(rest.prefix(Self.resultsPerMessage))
+    private func flush(all: Bool = false) {
+        while !outbox.isEmpty {
+            if !all, let last = lastResultsNs {
+                let wait = Self.resultsGapMs * 1_000_000 - (link.nowNs() - last)
+                if wait > 0 {
+                    if laterFlush == nil {
+                        laterFlush = link.after(wait / 1_000_000 + 1) { [self] in
+                            laterFlush = nil
+                            if !closed { flush() }
+                        }
+                    }
+                    return
+                }
+            }
+            let part = Array(outbox.prefix(Self.resultsPerMessage))
+            outbox.removeFirst(part.count)
             if part.count > 1 { link.log("\(part.count) results in one message") }
             _ = link.send([
                 "type": "computer.command.results",
@@ -514,7 +540,7 @@ final class SkydiveSession {
                 "held_modifiers": [Any](),
                 "event_id": newId(),
             ])
-            rest = rest.dropFirst(Self.resultsPerMessage)
+            lastResultsNs = link.nowNs()
         }
     }
 

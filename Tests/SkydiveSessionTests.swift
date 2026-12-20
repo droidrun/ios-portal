@@ -391,6 +391,7 @@ final class SkydiveSessionTests: XCTestCase {
         rig.session.windowChanged()
         rig.pendingDown!()
         XCTAssertEqual(rig.actions.last, "cancel")
+        rig.advance(SkydiveSession.resultsGapMs + 2)
         XCTAssertEqual(rig.results(), ["succeeded", "skipped"])
         rig.picture(11)
         rig.ready((11, move(20, 30)))
@@ -533,12 +534,46 @@ final class SkydiveSessionTests: XCTestCase {
         XCTAssertEqual(rig.results().filter { $0 == "skipped" }.count, 45)
     }
 
-    func testAServerErrorIsLoggedWithItsMessage() {
+    func testResultsThatFollowCloselyGoOutTogether() {
         let rig = Rig()
         rig.start()
-        rig.receive(#"{"type":"error","error":{"code":"invalid_event","message":"results: too many items"}}"#)
-        XCTAssertTrue(rig.logs.contains("Server error invalid_event: results: too many items"))
-        XCTAssertEqual(rig.endedWith?.0, "ChatGPT ended the session (invalid_event)")
+        rig.picture(10)
+        // Each arrives on its own, as when the server lets go of what it held back.
+        for _ in 0..<5 { rig.ready((9, #"{"type":"computer.press","key":"a"}"#)) }
+        XCTAssertEqual(rig.resultMessages().map(\.count), [1])
+        rig.advance(SkydiveSession.resultsGapMs + 2)
+        XCTAssertEqual(rig.resultMessages().map(\.count), [1, 4])
+    }
+
+    func testAnErrorWhileTheSessionRunsDropsWhatWasPlannedAndKeepsTheSession() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.deferKeys = true
+        rig.ready((10, #"{"type":"computer.press","key":"a"}"#), (10, #"{"type":"computer.press","key":"b"}"#))
+        rig.receive(#"{"type":"error","error":{"code":"limit_exceeded","message":"Too many commands are awaiting results."}}"#)
+        XCTAssertTrue(rig.logs.contains("Server error limit_exceeded: Too many commands are awaiting results."))
+        rig.pendingKey!()
+        rig.advance(200)
+        XCTAssertNil(rig.endedWith)
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("key") }.count, 1)
+        XCTAssertEqual(rig.results().last, "skipped")
+        // ChatGPT looks again and goes on.
+        rig.deferKeys = false
+        rig.picture(11)
+        rig.ready((11, #"{"type":"computer.press","key":"b"}"#))
+        rig.advance(200)
+        XCTAssertEqual(rig.results().last, "succeeded")
+    }
+
+    func testAnErrorAboutTheUsersOwnInstructionEndsTheSession() {
+        let rig = Rig()
+        rig.start()
+        XCTAssertTrue(rig.session.say("go back"))
+        let sent = rig.sent.last { $0.str("type") == "input.text.append" }!
+        rig.receive(Json.string(["type": "error", "error": ["code": "limit_exceeded", "message": "x",
+                                                            "client_event_id": sent.str("event_id")] as JSON] as JSON))
+        XCTAssertEqual(rig.endedWith?.0, "ChatGPT ended the session (limit_exceeded)")
     }
 
     func testAResultOnItsOwnIsSentAtOnce() {
