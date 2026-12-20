@@ -482,6 +482,28 @@ final class SkydiveSessionTests: XCTestCase {
         }
     }
 
+    func testGoingHomeAtTheStartPutsEarlierPicturesOutOfDate() {
+        let rig = Rig()
+        rig.start()
+        rig.picture(10)
+        rig.deferKeys = true
+        rig.advance(50)
+        rig.session.goHome()
+        rig.ready((10, move(300, 300)), (10, click))
+        rig.advance(100)
+        rig.pendingKey?()
+        let framesAsked = rig.frames
+        rig.advance(500)
+        XCTAssertEqual(rig.frames - framesAsked, 1)
+        rig.ready((10, move(300, 300)), (10, click))
+        rig.advance(500)
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 0)
+        rig.picture(11)
+        rig.ready((11, move(300, 300)), (11, click))
+        rig.advance(500)
+        XCTAssertEqual(rig.actions.filter { $0.hasPrefix("tap") }.count, 1)
+    }
+
     func testAnInputThatFailedPartwayLeavesItsPictureOutOfDate() {
         let scroll = #"{"type":"computer.scroll","dx":0,"dy":-300}"#
         for (outcome, tapsAfter) in [(Outcome.invalid, 1), (.partial, 0)] {

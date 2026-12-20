@@ -220,9 +220,9 @@ final class SkydiveController: ObservableObject {
 
     /// ChatGPT starts from the home screen rather than this app.
     private func goHome() {
-        guard !atHome, let hands else { return }
+        guard !atHome, let session else { return }
         atHome = true
-        hands.key(KeyChord(key: "go_home")) { _ in }
+        session.goHome()
     }
 
     func stop() {

@@ -264,6 +264,13 @@ final class SkydiveSession {
         interrupt("window changed")
     }
 
+    /// Starts ChatGPT from the home screen. Pictures from before it are out of date, as after any input.
+    func goHome() {
+        if closed { return }
+        pictures.inputDone(link.nowNs())
+        device.key(KeyChord(key: "go_home")) { [self] in settled($0) { _ in } }
+    }
+
     func stop() { finish(nil, accessDenied: false, sendClose: true) }
 
     func end(_ message: String?, accessDenied: Bool) { finish(message, accessDenied: accessDenied, sendClose: true) }
