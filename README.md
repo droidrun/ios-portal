@@ -24,9 +24,10 @@ developers:
 
 ## Set it up on an iPhone or iPad
 
-You need a Mac with Xcode 27, signed in (Xcode > Settings > Apple Accounts) to an Apple developer team with
-the Network Extensions capability (free personal teams don't have it). The phone needs iOS 18 or newer and
-Developer Mode on. Connect it, unlock it, and run:
+You need a Mac with Xcode, signed in (Xcode > Settings > Apple Accounts) to an Apple developer team with the
+Network Extensions capability (free personal teams don't have it). Use Xcode 27 for iOS 27 phones; older
+phones should work with Xcode 16 or newer. The phone needs iOS 18 or newer and Developer Mode on. Connect
+it, unlock it, and run:
 
 ```sh
 scripts/setup.sh
