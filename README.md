@@ -1,6 +1,6 @@
-# iOS Portal
+# iOS Autopilot
 
-[![GitHub stars](https://img.shields.io/github/stars/droidrun/ios-portal?style=social)](https://github.com/droidrun/ios-portal/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/droidrun/ios-autopilot?style=social)](https://github.com/droidrun/ios-autopilot/stargazers)
 [![mobilerun.ai](https://img.shields.io/badge/mobilerun.ai-white)](https://mobilerun.ai)
 [![Twitter Follow](https://img.shields.io/twitter/follow/mobilerun_ai?style=social)](https://x.com/mobilerun_ai)
 [![Discord](https://img.shields.io/discord/1360219330318696488?color=white&label=Discord&logo=discord&logoColor=white)](https://discord.gg/ZZbKEZZkwK)
@@ -10,7 +10,7 @@ An iPhone and iPad app with one job: talk to ChatGPT while it sees your screen a
 It is the ChatGPT Skydive card from the Android [Mobilerun Portal](https://github.com/droidrun/mobilerun-portal),
 on iOS.
 
-<img src="static/skydive-card.png" width="440" alt="The ChatGPT Skydive card in iOS Portal">
+<img src="static/skydive-card.png" width="440" alt="The ChatGPT Skydive card in iOS Autopilot">
 
 iOS doesn't let an app see or touch other apps. The app (`App/`) holds the sign-in with ChatGPT, the voice
 session (WebRTC: microphone, ChatGPT's voice, the screen as H.264 video, commands over a data channel) and the
@@ -40,7 +40,7 @@ The part that controls the phone is written in Rust. With [Rust](https://rustup.
 `rustup target add aarch64-apple-ios` it is built from source. Without Rust, the build downloads the copy
 this repository's CI built from the same source.
 
-Then, in the app, which the phone lists as **iOS Portal**:
+Then, in the app, which the phone lists as **iOS Autopilot**:
 
 1. Tap **Sign in with ChatGPT** and sign in with an account that has Skydive.
 2. Tap **Talk to ChatGPT** and allow the microphone. The first session asks to add a VPN configuration.
@@ -55,7 +55,7 @@ This has run on iOS 27.2 only. On iOS 18 to 26 the app takes the same route, and
 a phone. From a Mac those versions take the same touches and keys once Xcode 27's developer disk image is on
 the phone; whether they let the app reach the services from the phone itself isn't known.
 
-If `com.mobilerun.portal` is taken for your team, add `PORTAL_BUNDLE_ID=<your own id>` in front of the command. The
+If `com.mobilerun.autopilot` is taken for your team, add `AUTOPILOT_BUNDLE_ID=<your own id>` in front of the command. The
 app and its screen-sharing extension share an app group, `group.<bundle id>`, which Xcode adds to your team
 by itself. If `xcodebuild` says **No Accounts** although Xcode is signed in, pick your team for each target
 in Xcode and build there once: the command line then finds the profiles Xcode made.
@@ -80,11 +80,11 @@ words after a pause. Taps after a pause, as between moves in a game, and noise i
 On an iPhone with a Dynamic Island each reply also opens the island for a few seconds, so you can read it
 over the app in front. Turn it off with **Show replies in the Dynamic Island** in the options. The Lock
 Screen only says that a session is running. The first time, iOS asks there whether to allow Live Activities
-from iOS Portal: allow it to keep the replies in the island.
+from iOS Autopilot: allow it to keep the replies in the island.
 
 ## How it controls the phone
 
-iOS has developer services that send touches and keys. Xcode uses them from a Mac; iOS Portal uses them
+iOS has developer services that send touches and keys. Xcode uses them from a Mac; iOS Autopilot uses them
 from the phone itself. They refuse connections from the phone's own addresses, so the app brings up a small
 VPN that never leaves the phone (`Tunnel/`): it sends anything addressed to `10.7.0.1` straight back. Through
 it the app pairs with the phone's RemotePairing service, opens a tunnel, and drives the input service
@@ -169,7 +169,7 @@ away, as you would. Locking the phone isn't offered: it would end the session.
 ## Develop
 
 ```sh
-xcodebuild test -project Portal.xcodeproj -scheme Portal -destination "platform=iOS Simulator,name=iPhone 17 Pro"
+xcodebuild test -project Autopilot.xcodeproj -scheme Autopilot -destination "platform=iOS Simulator,name=iPhone 17 Pro"
 ```
 
 The unit tests cover the session logic, key parsing, system actions, picture stamps, signaling, the direct
@@ -184,4 +184,4 @@ Don't judge speed or smoothness while a log stream from a Mac (Console, `idevice
 phone: the stream alone keeps more than one of its cores busy and makes its animations stutter.
 
 The session writes each command ChatGPT sent and its result to the phone's log (subsystem
-`com.mobilerun.portal`), without typed text or single characters.
+`com.mobilerun.autopilot`), without typed text or single characters.

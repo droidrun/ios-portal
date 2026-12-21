@@ -34,10 +34,10 @@ enum Loopback {
     private static func bringUp(wanted: () -> Bool) async throws {
         let manager = try await NETunnelProviderManager.loadAllFromPreferences().first ?? NETunnelProviderManager()
         let proto = NETunnelProviderProtocol()
-        proto.providerBundleIdentifier = (Bundle.main.bundleIdentifier ?? "com.mobilerun.portal") + ".tunnel"
+        proto.providerBundleIdentifier = (Bundle.main.bundleIdentifier ?? "com.mobilerun.autopilot") + ".tunnel"
         proto.serverAddress = "This iPhone"
         manager.protocolConfiguration = proto
-        manager.localizedDescription = "iOS Portal"
+        manager.localizedDescription = "iOS Autopilot"
         manager.isEnabled = true
         do {
             try await manager.saveToPreferences()

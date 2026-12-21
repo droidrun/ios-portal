@@ -1,5 +1,5 @@
 import XCTest
-@testable import Portal
+@testable import Autopilot
 
 @MainActor
 final class ReplyIslandTests: XCTestCase {

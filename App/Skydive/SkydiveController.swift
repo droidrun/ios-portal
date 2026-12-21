@@ -29,7 +29,7 @@ final class SkydiveController: ObservableObject {
     private static let sheetCloseMs: Int64 = 1500
     /// Well under the shortest Auto-Lock setting, 30 seconds.
     private static let stayAwakeEveryNs: Int64 = 20_000_000_000
-    private let logger = Logger(subsystem: "com.mobilerun.portal", category: "session")
+    private let logger = Logger(subsystem: "com.mobilerun.autopilot", category: "session")
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var signingIn = false

@@ -17,9 +17,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "014241EC4B9C32F3E2732F74"
-               BuildableName = "Portal.app"
-               BlueprintName = "Portal"
-               ReferencedContainer = "container:Portal.xcodeproj">
+               BuildableName = "Autopilot.app"
+               BlueprintName = "Autopilot"
+               ReferencedContainer = "container:Autopilot.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -34,9 +34,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "014241EC4B9C32F3E2732F74"
-            BuildableName = "Portal.app"
-            BlueprintName = "Portal"
-            ReferencedContainer = "container:Portal.xcodeproj">
+            BuildableName = "Autopilot.app"
+            BlueprintName = "Autopilot"
+            ReferencedContainer = "container:Autopilot.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -46,9 +46,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "AEAFF68862182F86A8493D1D"
-               BuildableName = "PortalTests.xctest"
-               BlueprintName = "PortalTests"
-               ReferencedContainer = "container:Portal.xcodeproj">
+               BuildableName = "AutopilotTests.xctest"
+               BlueprintName = "AutopilotTests"
+               ReferencedContainer = "container:Autopilot.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -70,9 +70,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "014241EC4B9C32F3E2732F74"
-            BuildableName = "Portal.app"
-            BlueprintName = "Portal"
-            ReferencedContainer = "container:Portal.xcodeproj">
+            BuildableName = "Autopilot.app"
+            BlueprintName = "Autopilot"
+            ReferencedContainer = "container:Autopilot.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -87,9 +87,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "014241EC4B9C32F3E2732F74"
-            BuildableName = "Portal.app"
-            BlueprintName = "Portal"
-            ReferencedContainer = "container:Portal.xcodeproj">
+            BuildableName = "Autopilot.app"
+            BlueprintName = "Autopilot"
+            ReferencedContainer = "container:Autopilot.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

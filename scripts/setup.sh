@@ -1,8 +1,8 @@
 #!/bin/bash
-# Sets iOS Portal up on a connected iPhone or iPad: builds it, installs it and pairs the phone.
+# Sets iOS Autopilot up on a connected iPhone or iPad: builds it, installs it and pairs the phone.
 # Usage: scripts/setup.sh [device udid]
-# Set DEVELOPMENT_TEAM if this Mac signs for more than one Apple team, and PORTAL_BUNDLE_ID if
-# com.mobilerun.portal is taken for your team.
+# Set DEVELOPMENT_TEAM if this Mac signs for more than one Apple team, and AUTOPILOT_BUNDLE_ID if
+# com.mobilerun.autopilot is taken for your team.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,10 +38,10 @@ fi
 
 DEVELOPMENT_TEAM="$team" scripts/device.sh "$udid"
 
-bundle="${PORTAL_BUNDLE_ID:-com.mobilerun.portal}"
+bundle="${AUTOPILOT_BUNDLE_ID:-com.mobilerun.autopilot}"
 if xcrun devicectl device info files --device "$udid" --domain-type appDataContainer --domain-identifier "$bundle" \
   --subdirectory Documents 2>/dev/null | grep -q direct-pairing.plist; then
-  echo "This phone is already paired. Open iOS Portal."
+  echo "This phone is already paired. Open iOS Autopilot."
 else
   scripts/pair.sh "$udid"
 fi

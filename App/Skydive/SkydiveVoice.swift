@@ -9,7 +9,7 @@ import os
 @MainActor
 final class SkydiveVoice {
     private static let tailMs: UInt64 = 300
-    private let logger = Logger(subsystem: "com.mobilerun.portal", category: "voice")
+    private let logger = Logger(subsystem: "com.mobilerun.autopilot", category: "voice")
     private let replies = SpokenReplies()
     private let speaking: (Bool) -> Void
     private let phonon = PhononVoice()
@@ -116,7 +116,7 @@ final class SkydiveVoice {
 /// Phonon through MediaPipe, played through its own audio engine.
 @MainActor
 private final class PhononVoice {
-    private let logger = Logger(subsystem: "com.mobilerun.portal", category: "voice")
+    private let logger = Logger(subsystem: "com.mobilerun.autopilot", category: "voice")
     private let player = SpeechPlayer()
     private var tts: TextToSpeech?
     private var loading = false

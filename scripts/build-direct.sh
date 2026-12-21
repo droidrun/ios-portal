@@ -34,7 +34,7 @@ download() {
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
   if ! curl -fsSL --retry 2 -o "$tmp/direct.tar.gz" \
-    "https://github.com/droidrun/ios-portal/releases/download/direct-prebuilt/skydive-direct-$v.tar.gz"; then
+    "https://github.com/droidrun/ios-autopilot/releases/download/direct-prebuilt/skydive-direct-$v.tar.gz"; then
     echo "error: no built copy of the control library matches this source ($v). Install Rust (https://rustup.rs), run: rustup target add aarch64-apple-ios, and build again." >&2
     exit 1
   fi

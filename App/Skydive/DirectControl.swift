@@ -18,10 +18,10 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
 
     static var ready: Bool { FileManager.default.fileExists(atPath: pairingFile.path) }
 
-    private static let logger = Logger(subsystem: "com.mobilerun.portal", category: "direct")
+    private static let logger = Logger(subsystem: "com.mobilerun.autopilot", category: "direct")
 
     let lostMessage = "Lost control of the screen"
-    private let work = DispatchQueue(label: "com.mobilerun.portal.direct")
+    private let work = DispatchQueue(label: "com.mobilerun.autopilot.direct")
     private let points: CGSize
     private let lock = NSLock()
     private var held: OpaquePointer?

@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>iOS Portal</string>
+	<string>iOS Autopilot</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -31,8 +31,8 @@
 	<string>ChatGPT hears you while a Skydive session runs.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
-	<key>PortalGroup</key>
-	<string>group.$(PORTAL_BUNDLE_ID)</string>
+	<key>AutopilotGroup</key>
+	<string>group.$(AUTOPILOT_BUNDLE_ID)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
