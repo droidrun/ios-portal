@@ -10,6 +10,8 @@ An iPhone and iPad app with one job: talk to ChatGPT while it sees your screen a
 It is the ChatGPT Skydive card from the Android [Mobilerun Portal](https://github.com/droidrun/mobilerun-portal),
 on iOS.
 
+<img src="static/skydive-card.png" width="440" alt="The ChatGPT Skydive card in iOS Portal">
+
 iOS doesn't let an app see or touch other apps. The app (`App/`) holds the sign-in with ChatGPT, the voice
 session (WebRTC: microphone, ChatGPT's voice, the screen as H.264 video, commands over a data channel) and the
 session logic, ported from the Android Portal. For the screen and the touches it uses what iOS has for
