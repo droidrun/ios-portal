@@ -9,7 +9,10 @@ PATH="$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:/usr/local/opt/rustup/bin:/o
 what="${1:-lib}"
 
 # A clean environment: Xcode's iPhone SDK settings break the parts cargo builds for the Mac.
-run_cargo() { env -i HOME="$HOME" PATH="$PATH" IPHONEOS_DEPLOYMENT_TARGET=18.0 cargo "$@"; }
+run_cargo() {
+  rm -f target/downloaded-* # A source build replaces what a download left.
+  env -i HOME="$HOME" PATH="$PATH" IPHONEOS_DEPLOYMENT_TARGET=18.0 cargo "$@"
+}
 build_lib() { run_cargo build --release --lib --target aarch64-apple-ios; }
 build_pair() { run_cargo build --release --bin skydive-pair; }
 
