@@ -29,7 +29,7 @@
 		<key>RPBroadcastProcessMode</key>
 		<string>RPBroadcastProcessModeSampleBuffer</string>
 	</dict>
-	<key>AutopilotGroup</key>
-	<string>group.$(AUTOPILOT_BUNDLE_ID)</string>
+	<key>AutopilotKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(AUTOPILOT_BUNDLE_ID).screen</string>
 </dict>
 </plist>

@@ -29,11 +29,20 @@ struct FeedClock {
     }
 }
 
+/// Where the app leaves the extension its ticket: the shared keychain group, or elsewhere in tests.
+struct TicketDesk: Sendable {
+    var publish: @Sendable (ScreenFrames.Ticket) -> Bool
+    var withdraw: @Sendable () -> Void
+
+    static let keychain = TicketDesk(publish: { ScreenFrames.publish($0) }, withdraw: { ScreenFrames.withdraw() })
+}
+
 /// The screen as video from the broadcast extension, while the user shares the screen with the app.
 /// It listens only between `start` and `stop`, so the sharing can't outlive a session.
 final class ScreenFeed: @unchecked Sendable {
     static let lagNs: Int64 = 100_000_000
 
+    private let desk: TicketDesk
     private let lock = NSLock()
     /// Changes at every start and stop: the thread of an earlier run winds up.
     private var run = 0
@@ -42,25 +51,32 @@ final class ScreenFeed: @unchecked Sendable {
     private var clock = FeedClock(lagNs: lagNs)
     private var sink: AsyncStream<RunnerClient.Frame>.Continuation?
 
+    init(desk: TicketDesk = .keychain) {
+        self.desk = desk
+    }
+
     /// The screen is being shared.
     var connected: Bool { lock.withLock { connectedValue } }
 
-    /// Listens for the extension and tells `changed` when sharing starts and stops. False when the app
-    /// and the extension have no folder to meet in.
-    func start(at path: String? = ScreenFrames.socketPath, _ changed: @escaping @Sendable (Bool) -> Void) -> Bool {
-        guard let path else { return false }
-        let listener = ScreenFrames.listen(at: path)
-        guard listener >= 0 else { return false }
+    /// Listens for the extension and tells `changed` when sharing starts and stops. False when the
+    /// extension can't be told where.
+    func start(_ changed: @escaping @Sendable (Bool) -> Void) -> Bool {
+        guard let (listener, port) = ScreenFrames.listen() else { return false }
+        guard let ticket = ScreenFrames.Ticket(port: port), desk.publish(ticket) else {
+            close(listener)
+            return false
+        }
         let mine = lock.withLock { () -> Int in
             reset()
             return run
         }
-        Thread.detachNewThread { [self] in serve(listener, mine, changed) }
+        Thread.detachNewThread { [self] in serve(listener, ticket.key, mine, changed) }
         return true
     }
 
     func stop() {
         lock.withLock { reset() }
+        desk.withdraw()
     }
 
     private func reset() {
@@ -91,12 +107,16 @@ final class ScreenFeed: @unchecked Sendable {
         }
     }
 
-    private func serve(_ listener: Int32, _ mine: Int, _ changed: (Bool) -> Void) {
+    private func serve(_ listener: Int32, _ key: [UInt8], _ mine: Int, _ changed: (Bool) -> Void) {
         let going = { [self] in lock.withLock { run == mine } }
         defer { close(listener) }
         while going() {
             let fd = ScreenFrames.accept(listener, within: 250)
             guard fd >= 0 else { continue }
+            guard ScreenFrames.greetExtension(fd, key, while: going) else {
+                close(fd)
+                continue
+            }
             let mark = { [self] (on: Bool) -> Bool in
                 lock.withLock {
                     guard run == mine else { return false }

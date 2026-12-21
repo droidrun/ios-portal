@@ -46,16 +46,30 @@ final class ScreenFeedTests: XCTestCase {
         XCTAssertNil(clock.still(nowNs: 1_600))
     }
 
+    func testATicketSurvivesTheKeychain() {
+        let ticket = ScreenFrames.Ticket(port: 51_234, key: Array(0..<32))
+        XCTAssertEqual(ScreenFrames.Ticket(ticket.encoded), ticket)
+        XCTAssertNil(ScreenFrames.Ticket(ticket.encoded.dropLast()))
+        XCTAssertNotEqual(ScreenFrames.Ticket(port: 1)?.key, ScreenFrames.Ticket(port: 1)?.key)
+    }
+
+    /// Holds the ticket a feed leaves, in place of the keychain.
+    private final class Desk: @unchecked Sendable {
+        var ticket: ScreenFrames.Ticket?
+
+        func feed() -> ScreenFeed {
+            ScreenFeed(desk: TicketDesk(publish: { self.ticket = $0; return true }, withdraw: { self.ticket = nil }))
+        }
+    }
+
     func testFramesFromABroadcastComeOutInOrder() async throws {
-        let path = "/tmp/skydive-feed-\(getpid())"
-        defer { unlink(path) }
-        let feed = ScreenFeed()
+        let desk = Desk()
+        let feed = desk.feed()
         let started = expectation(description: "broadcast started")
         let stopped = expectation(description: "broadcast stopped")
-        guard feed.start(at: path, { on in (on ? started : stopped).fulfill() }) else { throw XCTSkip("No socket here") }
-        defer { feed.stop() }
+        guard feed.start({ on in (on ? started : stopped).fulfill() }) else { throw XCTSkip("No socket here") }
         let frames = feed.frames()
-        let fd = ScreenFrames.connect(to: path)
+        let fd = ScreenFrames.connect(try XCTUnwrap(desk.ticket))
         XCTAssertGreaterThanOrEqual(fd, 0)
         await fulfillment(of: [started], timeout: 2)
         XCTAssertTrue(feed.connected)
@@ -79,5 +93,55 @@ final class ScreenFeedTests: XCTestCase {
         await fulfillment(of: [stopped], timeout: 2)
         XCTAssertFalse(feed.connected)
         XCTAssertNil(feed.still(nowNs: uptimeNs() + 10 * ScreenFeed.lagNs))
+        feed.stop()
+        XCTAssertNil(desk.ticket)
+    }
+
+    func testOnlyTheExtensionGetsIn() async throws {
+        let desk = Desk()
+        let feed = desk.feed()
+        let started = expectation(description: "broadcast started")
+        guard feed.start({ on in if on { started.fulfill() } }) else { throw XCTSkip("No socket here") }
+        defer { feed.stop() }
+        let ticket = try XCTUnwrap(desk.ticket)
+        XCTAssertEqual(ScreenFrames.connect(ScreenFrames.Ticket(port: ticket.port, key: [UInt8](repeating: 7, count: 32))), -1)
+        XCTAssertFalse(feed.connected)
+
+        // A stranger that only says nothing waits out the greeting and doesn't keep the extension out.
+        let stranger = try XCTUnwrap(Self.connectWithoutGreeting(ticket.port))
+        defer { close(stranger) }
+        let fd = ScreenFrames.connect(ticket)
+        XCTAssertGreaterThanOrEqual(fd, 0)
+        defer { close(fd) }
+        await fulfillment(of: [started], timeout: 5)
+        XCTAssertTrue(feed.connected)
+    }
+
+    func testTheScreenGoesOnlyToTheApp() throws {
+        guard let (listener, port) = ScreenFrames.listen() else { throw XCTSkip("No socket here") }
+        defer { close(listener) }
+        // Something else on the app's old port answers without the key.
+        Thread.detachNewThread {
+            let fd = ScreenFrames.accept(listener, within: 2_000)
+            guard fd >= 0 else { return }
+            let reply = [UInt8](repeating: 1, count: 64)
+            _ = reply.withUnsafeBytes { ScreenFrames.writeAll(fd, $0.baseAddress!, $0.count) }
+            _ = ScreenFrames.readable(fd, within: 3_000)
+            close(fd)
+        }
+        XCTAssertEqual(ScreenFrames.connect(try XCTUnwrap(ScreenFrames.Ticket(port: port))), -1)
+    }
+
+    private static func connectWithoutGreeting(_ port: UInt16) -> Int32? {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = port.bigEndian
+        address.sin_addr.s_addr = in_addr_t(0x7F00_0001).bigEndian
+        let done = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        return fd >= 0 && done == 0 ? fd : nil
     }
 }

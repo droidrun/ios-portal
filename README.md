@@ -10,7 +10,9 @@ An iPhone and iPad app with one job: talk to ChatGPT while it sees your screen a
 It is the ChatGPT Skydive card from the Android [Mobilerun Portal](https://github.com/droidrun/mobilerun-portal),
 on iOS.
 
-<img src="static/skydive-card.png" width="440" alt="The ChatGPT Skydive card in Autopilot">
+<p align="center">
+  <img src="static/skydive-card.png" width="440" alt="The ChatGPT Skydive card in Autopilot">
+</p>
 
 iOS doesn't let an app see or touch other apps. The app (`App/`) holds the sign-in with ChatGPT, the voice
 session (WebRTC: microphone, ChatGPT's voice, the screen as H.264 video, commands over a data channel) and the
@@ -24,9 +26,10 @@ developers:
 
 ## Set it up on an iPhone or iPad
 
-You need a Mac with Xcode 27, signed in (Xcode > Settings > Apple Accounts) to an Apple developer team with
-the Network Extensions capability (free personal teams don't have it). The phone needs iOS 18 or newer and
-Developer Mode on. Connect it, unlock it, and run:
+You need a Mac with Xcode, signed in (Xcode > Settings > Apple Accounts) to an Apple developer team with the
+Network Extensions capability (free personal teams don't have it). Use Xcode 27 for iOS 27 phones; older
+phones should work with Xcode 16 or newer. The phone needs iOS 18 or newer and Developer Mode on. Connect
+it, unlock it, and run:
 
 ```sh
 scripts/setup.sh
@@ -35,9 +38,6 @@ scripts/setup.sh
 It builds the app, installs it and pairs the phone, which asks you to trust the Mac. It finds the phone and
 your team by itself. With more than one of either it lists them and asks which:
 `DEVELOPMENT_TEAM=<team id> scripts/setup.sh <device udid>`. Run it again to update the app.
-
-The first time, it stops once to have you add the app's group in Xcode, which Apple lets only Xcode do. It
-says where to click; then run it again.
 
 The part that controls the phone is written in Rust. With [Rust](https://rustup.rs) and
 `rustup target add aarch64-apple-ios` it is built from source. Without Rust, the build downloads the copy
@@ -59,8 +59,8 @@ a phone. From a Mac those versions take the same touches and keys once Xcode 27'
 the phone; whether they let the app reach the services from the phone itself isn't known.
 
 The app's id is `com.mobilerun.autopilot.<your team id>`, so it is free on every team. To use another, add
-`AUTOPILOT_BUNDLE_ID=<id>` in front of the command. The app and its screen-sharing extension share the app
-group `group.<app id>`. If the build says **No Accounts**, sign in again under Xcode > Settings > Apple Accounts.
+`AUTOPILOT_BUNDLE_ID=<id>` in front of the command. If the build says **No Accounts**, sign in again under
+Xcode > Settings > Apple Accounts.
 
 ## Use it
 
@@ -93,7 +93,8 @@ it the app pairs with the phone's RemotePairing service, opens a tunnel, and dri
 (`Direct/`, Rust, on [idevice](https://github.com/jkcoxson/idevice)).
 
 ChatGPT sees the screen as video you share with the app. A broadcast extension (`Broadcast/`) passes the
-screen to the app, up to 30 frames a second, through a folder the two share.
+screen to the app, up to 30 frames a second, over a connection inside the phone. Other apps can reach it
+too, so first each end proves it holds a key the app keeps in a keychain group only the two share.
 
 `scripts/pair.sh` makes the pairing file and copies it into the app. The file gives control of the phone to
 whoever holds it. It stays inside the app, out of backups, and the script deletes its own copy. Delete the

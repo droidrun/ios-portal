@@ -23,10 +23,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         work.async { [self] in
-            guard let path = ScreenFrames.socketPath else { return finish("this build can't receive the screen.") }
             // The app listens from the moment it shows the Start Sharing sheet.
             for _ in 0..<15 {
-                fd = ScreenFrames.connect(to: path)
+                if let ticket = ScreenFrames.ticket() { fd = ScreenFrames.connect(ticket) }
                 if fd >= 0 || lock.withLock({ over }) { break }
                 usleep(200_000)
             }
