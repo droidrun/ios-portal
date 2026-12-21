@@ -1,6 +1,6 @@
 import SwiftUI
 import XCTest
-@testable import Portal
+@testable import Autopilot
 
 final class MobilerunMarkTests: XCTestCase {
     private let mark = MobilerunMark().path(in: CGRect(x: 0, y: 0, width: 292.76, height: 292.76))

@@ -1,4 +1,4 @@
-@testable import Portal
+@testable import Autopilot
 import XCTest
 
 @MainActor

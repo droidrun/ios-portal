@@ -1,0 +1,47 @@
+name: Control library
+
+# Builds the control library and the pairing tool, so that a Mac without Rust can download them
+# (scripts/build-direct.sh). Each copy is named after the source it was built from.
+on:
+  push:
+    branches: [main]
+    paths: ["Direct/**", "scripts/build-direct.sh", ".github/workflows/direct.yml"]
+  pull_request:
+    paths: ["Direct/**", "scripts/build-direct.sh", ".github/workflows/direct.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup target add aarch64-apple-ios x86_64-apple-darwin
+      - run: scripts/build-direct.sh package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: direct
+          path: Direct/target/skydive-direct-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: direct
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view direct-prebuilt >/dev/null 2>&1 ||
+            gh release create direct-prebuilt --target "$GITHUB_SHA" --latest=false \
+              --title "Control library builds" \
+              --notes "Copies of the control library and the pairing tool, built by CI. scripts/build-direct.sh downloads the one that matches its source when Rust isn't installed."
+          gh release upload direct-prebuilt skydive-direct-*.tar.gz --clobber

@@ -1,7 +1,7 @@
 import XCTest
 
 /// Not a test: keeps the runner alive, serving the app's screen and input requests on 127.0.0.1.
-final class PortalRunner: XCTestCase {
+final class AutopilotRunner: XCTestCase {
     func testServe() throws {
         continueAfterFailure = true
         let env = ProcessInfo.processInfo.environment

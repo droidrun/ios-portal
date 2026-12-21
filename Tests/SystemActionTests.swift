@@ -1,5 +1,5 @@
 import XCTest
-@testable import Portal
+@testable import Autopilot
 
 final class SystemActionTests: XCTestCase {
     private func action(_ keys: String...) -> SystemAction? { KeyChord.parse(keys).flatMap(SystemAction.from) }
