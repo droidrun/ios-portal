@@ -16,14 +16,21 @@ developers:
 
 ## Set it up on an iPhone or iPad
 
-You need a Mac with Xcode 27, [Rust](https://rustup.rs) with `rustup target add aarch64-apple-ios`, and an
-Apple developer team with the Network Extensions capability (free personal teams don't have it). The phone
-needs iOS 18 or newer and Developer Mode on. Connect it, unlock it, and run:
+You need a Mac with Xcode 27 and an Apple developer team with the Network Extensions capability (free
+personal teams don't have it). The phone needs iOS 18 or newer and Developer Mode on. Connect it, unlock it,
+and run:
 
 ```sh
-DEVELOPMENT_TEAM=<your team id> scripts/device.sh <device udid>   # builds the app and installs it
-scripts/pair.sh <device udid>                                      # once: the phone asks you to trust the Mac
+scripts/setup.sh
 ```
+
+It builds the app, installs it and pairs the phone, which asks you to trust the Mac. It finds the phone and
+your team by itself. With more than one of either it lists them and asks which:
+`DEVELOPMENT_TEAM=<team id> scripts/setup.sh <device udid>`. Run it again to update the app.
+
+The part that controls the phone is written in Rust. With [Rust](https://rustup.rs) and
+`rustup target add aarch64-apple-ios` it is built from source. Without Rust, the build downloads the copy
+this repository's CI built from the same source.
 
 Then, in the app, which the phone lists as **iOS Portal**:
 
@@ -40,7 +47,7 @@ This has run on iOS 27.2 only. On iOS 18 to 26 the app takes the same route, and
 a phone. From a Mac those versions take the same touches and keys once Xcode 27's developer disk image is on
 the phone; whether they let the app reach the services from the phone itself isn't known.
 
-If `com.mobilerun.portal` is taken for your team, add `PORTAL_BUNDLE_ID=<your own id>` to both commands. The
+If `com.mobilerun.portal` is taken for your team, add `PORTAL_BUNDLE_ID=<your own id>` in front of the command. The
 app and its screen-sharing extension share an app group, `group.<bundle id>`, which Xcode adds to your team
 by itself. If `xcodebuild` says **No Accounts** although Xcode is signed in, pick your team for each target
 in Xcode and build there once: the command line then finds the profiles Xcode made.
