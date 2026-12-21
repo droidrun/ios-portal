@@ -4,7 +4,8 @@
 # the same source are downloaded. Xcode runs this for device builds; CI runs it with "package".
 set -euo pipefail
 cd "$(dirname "$0")/../Direct"
-PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+# Rust from rustup.rs or from Homebrew's rustup, which Xcode's own PATH has neither of.
+PATH="$HOME/.cargo/bin:/opt/homebrew/opt/rustup/bin:/usr/local/opt/rustup/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 what="${1:-lib}"
 
 # A clean environment: Xcode's iPhone SDK settings break the parts cargo builds for the Mac.
