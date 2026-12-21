@@ -30,7 +30,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
                 if fd >= 0 || lock.withLock({ over }) { break }
                 usleep(200_000)
             }
-            guard fd >= 0 else { return finish("no session is running. Tap Talk to ChatGPT in iOS Autopilot first.") }
+            guard fd >= 0 else { return finish("no session is running. Tap Talk to ChatGPT in Autopilot first.") }
             let socket = fd
             Thread.detachNewThread { [weak self] in
                 // The app sends nothing: this returns when it closes its end.
@@ -122,7 +122,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         fd = -1
     }
 
-    /// Ends the sharing. With a reason, iOS shows it after "Live Broadcast to iOS Autopilot has stopped due to:".
+    /// Ends the sharing. With a reason, iOS shows it after "Live Broadcast to Autopilot has stopped due to:".
     /// A session that simply ended gives none, so nothing that looks like a failure comes up.
     private func finish(_ why: String?) {
         let first = lock.withLock { () -> Bool in

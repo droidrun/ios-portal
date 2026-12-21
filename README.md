@@ -1,4 +1,4 @@
-# iOS Autopilot
+# Autopilot
 
 [![GitHub stars](https://img.shields.io/github/stars/droidrun/ios-autopilot?style=social)](https://github.com/droidrun/ios-autopilot/stargazers)
 [![mobilerun.ai](https://img.shields.io/badge/mobilerun.ai-white)](https://mobilerun.ai)
@@ -10,7 +10,7 @@ An iPhone and iPad app with one job: talk to ChatGPT while it sees your screen a
 It is the ChatGPT Skydive card from the Android [Mobilerun Portal](https://github.com/droidrun/mobilerun-portal),
 on iOS.
 
-<img src="static/skydive-card.png" width="440" alt="The ChatGPT Skydive card in iOS Autopilot">
+<img src="static/skydive-card.png" width="440" alt="The ChatGPT Skydive card in Autopilot">
 
 iOS doesn't let an app see or touch other apps. The app (`App/`) holds the sign-in with ChatGPT, the voice
 session (WebRTC: microphone, ChatGPT's voice, the screen as H.264 video, commands over a data channel) and the
@@ -43,7 +43,7 @@ The part that controls the phone is written in Rust. With [Rust](https://rustup.
 `rustup target add aarch64-apple-ios` it is built from source. Without Rust, the build downloads the copy
 this repository's CI built from the same source.
 
-Then, in the app, which the phone lists as **iOS Autopilot**:
+Then, in the app, which the phone lists as **Autopilot**:
 
 1. Tap **Sign in with ChatGPT** and sign in with an account that has Skydive.
 2. Tap **Talk to ChatGPT** and allow the microphone. The first session asks to add a VPN configuration.
@@ -82,11 +82,11 @@ words after a pause. Taps after a pause, as between moves in a game, and noise i
 On an iPhone with a Dynamic Island each reply also opens the island for a few seconds, so you can read it
 over the app in front. Turn it off with **Show replies in the Dynamic Island** in the options. The Lock
 Screen only says that a session is running. The first time, iOS asks there whether to allow Live Activities
-from iOS Autopilot: allow it to keep the replies in the island.
+from Autopilot: allow it to keep the replies in the island.
 
 ## How it controls the phone
 
-iOS has developer services that send touches and keys. Xcode uses them from a Mac; iOS Autopilot uses them
+iOS has developer services that send touches and keys. Xcode uses them from a Mac; Autopilot uses them
 from the phone itself. They refuse connections from the phone's own addresses, so the app brings up a small
 VPN that never leaves the phone (`Tunnel/`): it sends anything addressed to `10.7.0.1` straight back. Through
 it the app pairs with the phone's RemotePairing service, opens a tunnel, and drives the input service

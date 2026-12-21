@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds iOS Autopilot for a connected iPhone or iPad and installs it. scripts/setup.sh runs this, then pairs the phone.
+# Builds Autopilot for a connected iPhone or iPad and installs it. scripts/setup.sh runs this, then pairs the phone.
 # Usage: DEVELOPMENT_TEAM=<team id> scripts/device.sh <device udid>
 # The app id is com.mobilerun.autopilot.<team id>. Set AUTOPILOT_BUNDLE_ID to use another.
 set -euo pipefail

@@ -37,7 +37,7 @@ enum Loopback {
         proto.providerBundleIdentifier = (Bundle.main.bundleIdentifier ?? "com.mobilerun.autopilot") + ".tunnel"
         proto.serverAddress = "This iPhone"
         manager.protocolConfiguration = proto
-        manager.localizedDescription = "iOS Autopilot"
+        manager.localizedDescription = "Autopilot"
         manager.isEnabled = true
         do {
             try await manager.saveToPreferences()

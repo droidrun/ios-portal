@@ -153,7 +153,7 @@ final class ChatGptAccount: NSObject, ASWebAuthenticationPresentationContextProv
         }
         let code = request.query["code"].flatMap { $0.isEmpty ? nil : $0 }
         reply(Self.page(code != nil ? "Signed in" : "Sign-in failed",
-                        code != nil ? "You can return to iOS Autopilot." : "Return to iOS Autopilot and try again."))
+                        code != nil ? "You can return to Autopilot." : "Return to Autopilot and try again."))
         a.finish(code.map { .success($0) } ?? .failure(SignInError(message: "Sign-in was cancelled")))
         // The page sends the browser back to the app; close it ourselves if it doesn't.
         onMain(after: 1_500) { [weak a] in a?.browser?.cancel() }
@@ -163,7 +163,7 @@ final class ChatGptAccount: NSObject, ASWebAuthenticationPresentationContextProv
         let back = "\(returnScheme)://signed-in"
         let html = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><title>\(title)</title>" +
             "<body style='font-family:-apple-system,sans-serif;text-align:center;padding:48px 24px'><h2>\(title)</h2><p>\(line)</p>" +
-            "<p><a href=\"\(back)\">Open iOS Autopilot</a></p><script>location.href='\(back)'</script></body>"
+            "<p><a href=\"\(back)\">Open Autopilot</a></p><script>location.href='\(back)'</script></body>"
         return HTTPResponse(status: 200, headers: ["Content-Type": "text/html; charset=utf-8", "Referrer-Policy": "no-referrer"],
                             body: Data(html.utf8))
     }
