@@ -1,464 +1,172 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./static/portal-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="./static/portal.png">
-  <img src="./static/portal.png"  width="full">
-</picture>
+# iOS Portal
 
-[![GitHub stars](https://img.shields.io/github/stars/droidrun/ios-portal?style=social)](https://github.com/droidrun/ios-portal/stargazers)
-[![Discord](https://img.shields.io/discord/1360219330318696488?color=7289DA&label=Discord&logo=discord&logoColor=white)](https://discord.gg/ZZbKEZZkwK)
-[![Documentation](https://img.shields.io/badge/Documentation-📕-blue)](https://docs.droidrun.ai)
-[![Twitter Follow](https://img.shields.io/twitter/follow/droid_run?style=social)](https://x.com/droid_run)
+An iPhone and iPad app with one job: talk to ChatGPT while it sees your screen and taps and types for you.
+It is the ChatGPT Skydive card from the Android [Mobilerun Portal](https://github.com/droidrun/mobilerun-portal),
+on iOS.
 
-> [!WARNING]
-> **⚠️ Deprecated — superseded by mobilerun-ios**
->
-> This project is no longer maintained. It has been superseded by **[mobilerun-ios](https://github.com/droidrun/mobilerun-ios-releases)**, which replaces the iOS Portal for iOS device automation.
->
-> - Releases: https://github.com/droidrun/mobilerun-ios-releases
-> - Setup guide: https://docs.mobilerun.ai/framework/guides/device-setup#ios-setup
->
-> This repository is archived and kept for reference only. No further issues, pull requests, or releases will be accepted.
+iOS doesn't let an app see or touch other apps. The app (`App/`) holds the sign-in with ChatGPT, the voice
+session (WebRTC: microphone, ChatGPT's voice, the screen as H.264 video, commands over a data channel) and the
+session logic, ported from the Android Portal. For the screen and the touches it uses what iOS has for
+developers:
 
+- **Touches and keys** go through the phone's own developer services, the ones Xcode uses from a Mac. The
+  app reaches them from the phone itself, after a one-time pairing from a Mac.
+- **The screen** is shared with the app the way a video call shares it: you tap **Start Sharing** when a
+  session starts.
 
-A comprehensive iOS automation portal that provides HTTP API access to iOS device UI state extraction and automated interactions.
+## Set it up on an iPhone or iPad
 
-## Overview
+You need a Mac with Xcode 27, [Rust](https://rustup.rs) with `rustup target add aarch64-apple-ios`, and an
+Apple developer team with the Network Extensions capability (free personal teams don't have it). The phone
+needs iOS 18 or newer and Developer Mode on. Connect it, unlock it, and run:
 
-The Droidrun iOS Portal is a specialized iOS application that runs UI tests to expose device automation capabilities through a RESTful HTTP API. It consists of two main components:
-
-1. **Portal App** (`droidrun-ios-portal`): A minimal SwiftUI application that serves as the host
-2. **Portal Server** (`droidrun-ios-portalUITests`): XCTest-based HTTP server providing automation APIs
-
-## Architecture
-
-The portal leverages iOS XCTest framework and XCUITest capabilities to:
-- Extract UI state information (accessibility trees, screenshots)
-- Perform automated interactions (taps, swipes, text input)
-- Launch and manage applications
-- Handle device-level inputs
-
-### Key Components
-
-- **DroidrunPortalServer**: XCTest class that runs an HTTP server on port 6643, or the next available port up to 6652
-- **DroidrunPortalHandler**: HTTP route handler defining the REST API endpoints
-- **DroidrunPortalTools**: Core automation engine implementing device interactions
-- **AccessibilityTree**: UI state extraction and compression utilities
-
-## Run iOS Portal Locally
-
-Mobilerun does not start iOS Portal automatically. Start this XCTest server
-first, then point Mobilerun or any HTTP client at the local Portal URL.
-
-### Prerequisites
-
-- Xcode installed and opened at least once.
-- An iOS simulator, or a connected and unlocked physical iPhone/iPad.
-- For physical devices, `iproxy` from `libimobiledevice`.
-
-If Xcode signing fails on a local physical device, use a local command-line or
-Xcode user setting for your Apple Developer Team. Do not commit local signing
-changes to the shared project files.
-
-### Physical iPhone Or iPad
-
-Find the device UDID:
-
-```bash
-xcrun xctrace list devices
+```sh
+DEVELOPMENT_TEAM=<your team id> scripts/device.sh <device udid>   # builds the app and installs it
+scripts/pair.sh <device udid>                                      # once: the phone asks you to trust the Mac
 ```
 
-Start the Portal UI test with either the script or Xcode.
+Then, in the app, which the phone lists as **iOS Portal**:
 
-#### Option A: Script
+1. Tap **Sign in with ChatGPT** and sign in with an account that has Skydive.
+2. Tap **Talk to ChatGPT** and allow the microphone. The first session asks to add a VPN configuration.
+   Every session asks to share the screen: tap **Start Sharing**. The app goes to the home screen and listens.
+3. Say what you want done, for example "open Calculator and work out 12 times 34".
 
-```bash
-./device.sh <device-udid>
+The card says **Controls this iPhone directly** once the phone is paired, and from then on no Mac is needed.
+A restart is the exception: the services come from the developer disk image that Xcode puts on the phone,
+and a restart removes it until the phone next meets the Mac.
+
+This has run on iOS 27.2 only. On iOS 18 to 26 the app takes the same route, and that hasn't been tried on
+a phone. From a Mac those versions take the same touches and keys once Xcode 27's developer disk image is on
+the phone; whether they let the app reach the services from the phone itself isn't known.
+
+If `com.mobilerun.portal` is taken for your team, add `PORTAL_BUNDLE_ID=<your own id>` to both commands. The
+app and its screen-sharing extension share an app group, `group.<bundle id>`, which Xcode adds to your team
+by itself. If `xcodebuild` says **No Accounts** although Xcode is signed in, pick your team for each target
+in Xcode and build there once: the command line then finds the profiles Xcode made.
+
+## Use it
+
+The card shows what ChatGPT is doing, and its replies are read aloud. Come back to the app to stop, or to
+turn the microphone off. A session ends after 30 minutes, when ChatGPT hangs up, or when you stop sharing the screen.
+Taps that ChatGPT plans on one picture of the screen, as on a keypad, run one after another. Anything else
+it asks for after an input waits until it has seen the screen again.
+
+English replies are spoken by [Phonon](https://huggingface.co/litert-community/phonon-31m-en) on the device,
+through MediaPipe. Its 87 MB model is downloaded once, never over cellular or in Low Data Mode; until it is
+there, the best installed system voice speaks. Replies in other languages are read by the system voice in
+their own language when a voice for it is installed. An English reply with a word or two of another language
+in it, such as a name, stays with Phonon, which reads those words as plain letters. Turn **Read replies
+aloud** off in the options to have replies only shown. The microphone stays on while a reply is read, so you can
+interrupt. If ChatGPT answers its own voice, choose **While ChatGPT speaks → Pause the microphone** in the
+options: it then hears nothing until the reply ends. A reply stops when ChatGPT answers something new: right after a typed instruction, or at its first
+words after a pause. Taps after a pause, as between moves in a game, and noise in the room never cut it.
+
+On an iPhone with a Dynamic Island each reply also opens the island for a few seconds, so you can read it
+over the app in front. Turn it off with **Show replies in the Dynamic Island** in the options. The Lock
+Screen only says that a session is running. The first time, iOS asks there whether to allow Live Activities
+from iOS Portal: allow it to keep the replies in the island.
+
+## How it controls the phone
+
+iOS has developer services that send touches and keys. Xcode uses them from a Mac; iOS Portal uses them
+from the phone itself. They refuse connections from the phone's own addresses, so the app brings up a small
+VPN that never leaves the phone (`Tunnel/`): it sends anything addressed to `10.7.0.1` straight back. Through
+it the app pairs with the phone's RemotePairing service, opens a tunnel, and drives the input service
+(`Direct/`, Rust, on [idevice](https://github.com/jkcoxson/idevice)).
+
+ChatGPT sees the screen as video you share with the app. A broadcast extension (`Broadcast/`) passes the
+screen to the app, up to 30 frames a second, through a folder the two share.
+
+`scripts/pair.sh` makes the pairing file and copies it into the app. The file gives control of the phone to
+whoever holds it. It stays inside the app, out of backups, and the script deletes its own copy. Delete the
+app to remove it.
+
+What to know:
+
+- The VPN is on only during a session, and shows the VPN icon. iOS runs one VPN at a time, so another VPN
+  app is switched off while a session runs.
+- Typing presses keys as a US hardware keyboard would, Option combinations included: English letters,
+  digits, symbols, and accented letters such as é, ü, ñ and ç. Text in other scripts, and emoji, goes in
+  from the clipboard instead: it replaces what you had copied, and iOS asks whether to allow the paste
+  unless the app being typed into has Paste from Other Apps set to Allow in Settings.
+- The screen is shared only during a session, and iOS shows its red recording mark meanwhile. A session
+  that isn't given the screen within a minute ends, and one whose sharing you stop ends with it. When a
+  session ends the sharing ends with it, and the recording mark goes out about five seconds later.
+- The developer services can show the screen too, but not well enough: a screenshot takes most of a
+  second, and while they stream video iOS silences every app's microphone, as it does for iPhone Mirroring.
+- Developer Mode must stay on.
+- Mac shortcuts for system actions (Cmd+H, Cmd+Tab, Cmd+Space) and swipes up from the bottom edge do
+  nothing when they come from these services, so the app presses the Home button instead: once for home,
+  twice for the app switcher.
+
+`Direct/target/release/skydive-probe`, built with `cargo build --release` in `Direct/`, checks a paired phone from a
+Mac over the network with a pairing file: it runs input steps and takes screenshots.
+
+## Run it on a Simulator
+
+A Simulator has none of those services, so there a control runner (`Runner/`) sees and touches the screen:
+an XCTest UI-test bundle that takes screenshots and synthesizes touches and typing, the way WebDriverAgent
+does. It listens on `127.0.0.1:6643` only, and answers only the app, to which it hands a token.
+
+```sh
+scripts/simulator.sh "iPhone 17 Pro"
 ```
 
-#### Option B: Xcode UI
+This builds the app and the runner, starts the runner on that Simulator and opens the app. Keep it running:
+`Ctrl-C` stops the runner. Sign in and talk as on a phone; nothing asks for a VPN or the screen. While the
+runner runs, the Simulator shows "Automation Running".
 
-Open the project:
+## Home, back and the app switcher
 
-```bash
-open droidrun-ios-portal.xcodeproj
+A phone does these with a button or an edge swipe, and ChatGPT is told it drives a Mac, so the app turns
+what it asks for into the phone's action:
+
+| ChatGPT asks for | The phone does |
+|---|---|
+| Cmd+H, Cmd+Q, Cmd+M, the Home key, or a drag up from the bottom edge | Home screen |
+| Cmd+Tab, Ctrl+Up, or a drag up from the bottom edge that pauses before letting go | App switcher |
+| Cmd+[, or a drag in from the left edge | Back |
+| Cmd+Space | Search |
+| A drag down from the top edge | Notification Center, or Control Center from the right corner |
+| Volume up or down keys | Volume buttons (not on a Simulator) |
+
+Closing an app means leaving it. To quit one for good, ChatGPT opens the app switcher and swipes its card
+away, as you would. Locking the phone isn't offered: it would end the session.
+
+## Limits
+
+- There is no App Store build: the app is built and paired from a Mac.
+- No drawing on screen: iOS can't draw over other apps, so the session doesn't offer it to ChatGPT, and
+  refuses the lines and boxes it sends anyway. Text it places on screen is read aloud instead.
+- The phone stays awake while a session runs. If you lock it yourself, ChatGPT sees a black screen until
+  you unlock it.
+- Saying "stop talking" doesn't stop a reply that is being read: ChatGPT doesn't know its text is spoken.
+  Stop the session or turn the volume down.
+- Portrait only. The finger goes down when ChatGPT presses and stays down, except for swipes from a screen
+  edge, which are played back when it lets go. On a Simulator every press or drag is played back that way,
+  so a menu that opens on a long press shows only afterwards.
+- Hardware-key shortcuts (Cmd+A, arrows) need a text field that takes hardware keys.
+- Replies are played outside WebRTC's voice processing, so the microphone picks them up while it stays on.
+  ChatGPT didn't answer its own voice in testing; pausing the microphone rules it out, but then anything
+  said during a reply is lost.
+
+## Develop
+
+```sh
+xcodebuild test -project Portal.xcodeproj -scheme Portal -destination "platform=iOS Simulator,name=iPhone 17 Pro"
 ```
 
-In Xcode:
-
-1. Sign in with your Apple Developer account if needed.
-2. Select your physical iPhone or iPad as the run destination.
-3. Check **Signing & Capabilities** for the app and UI-test targets.
-4. Run **Product > Test**.
-
-For either option, keep the Xcode test session running. The Portal is ready
-when the log shows:
-
-```text
-Portal server listening on port 6643
-```
-
-In another terminal, forward the device port. The explicit device form is
-recommended:
-
-```bash
-iproxy -u <device-udid> -s 127.0.0.1 6643:6643
-```
-
-When only one iPhone is connected, the short form also works:
-
-```bash
-iproxy 6643 6643
-```
-
-If the Xcode log says `Portal server listening on port 6644`, forward local
-port `6643` to that device port instead:
-
-```bash
-iproxy -u <device-udid> -s 127.0.0.1 6643:6644
-```
-
-### iOS Simulator
-
-List available simulators:
-
-```bash
-xcrun simctl list devices available
-```
-
-Start the Portal:
-
-```bash
-./simulator.sh "<simulator-name>"
-```
-
-The simulator runs on the Mac, so `iproxy` is not needed.
-
-### Health Checks
-
-Use these checks before running Mobilerun or another client:
-
-```bash
-curl -fsS http://127.0.0.1:6643/device/date
-curl -fsS 'http://127.0.0.1:6643/state?timeout=4' -o state.json
-curl -fsS http://127.0.0.1:6643/vision/screenshot -o screenshot.png
-```
-
-Stop the XCTest run and `iproxy` when testing is complete.
-
-## API Reference
-
-### Device Information
-
-#### GET `/device/date`
-
-Returns the current device date. Mobilerun uses this endpoint as a lightweight
-Portal health check.
-
-**Response:**
-```json
-{
-  "date": "2026-06-08T20:31:46.766Z"
-}
-```
-
-### Vision & State Extraction
-
-#### GET `/state`
-
-Returns the current app state, screen bounds, and compressed accessibility tree.
-
-**Response:**
-```json
-{
-  "a11y_tree": "Compressed accessibility tree string",
-  "phone_state": {
-    "currentApp": "Settings",
-    "packageName": "com.apple.Preferences",
-    "keyboardVisible": false,
-    "isEditable": false,
-    "focusedElement": null
-  },
-  "device_context": {
-    "screen_bounds": {
-      "width": 440,
-      "height": 956
-    }
-  }
-}
-```
-
-#### GET `/vision/screenshot`
-
-Captures a screenshot of the current screen.
-
-**Response:** PNG image data (`Content-Type: image/png`)
-
-### App Management
-
-#### POST `/inputs/launch`
-
-Launches an application by bundle identifier.
-
-**Request Body:**
-```json
-{
-  "bundleIdentifier": "com.apple.Preferences"
-}
-```
-
-**Response:**
-```json
-{
-  "message": "opened com.apple.Preferences"
-}
-```
-
-### Gesture Automation
-
-#### POST `/gestures/tap`
-
-Performs a tap, double tap, or long press at an iOS rect.
-
-**Request Body:**
-```json
-{
-  "rect": "{{100,200},{50,50}}",
-  "count": 1,
-  "longPress": false
-}
-```
-
-**Response:**
-```json
-{
-  "message": "tapped element"
-}
-```
-
-#### POST `/gestures/swipe`
-
-Performs a swipe between explicit start and end coordinates.
-
-**Request Body:**
-```json
-{
-  "x1": 100,
-  "y1": 700,
-  "x2": 100,
-  "y2": 200,
-  "durationMs": 300
-}
-```
-
-**Response:**
-```json
-{
-  "message": "swiped"
-}
-```
-
-#### POST `/gestures/back`
-
-Navigates back when the current app exposes a supported back affordance.
-
-**Response:**
-```json
-{
-  "message": "navigated back"
-}
-```
-
-### Input Automation
-
-#### POST `/inputs/type`
-
-Enters text into the focused element, or taps `rect` first when provided.
-
-**Request Body:**
-```json
-{
-  "rect": "{{100,200},{50,50}}",
-  "text": "Hello World",
-  "clear": false
-}
-```
-
-`rect` and `clear` are optional. `text` is required.
-
-**Response:**
-```json
-{
-  "message": "entered text"
-}
-```
-
-#### POST `/inputs/key`
-
-Presses supported device hardware keys.
-
-**Request Body:**
-```json
-{
-  "key": 1
-}
-```
-
-**Supported keys:**
-- `1`: Home button
-- `2`: Volume up, physical devices only
-- `3`: Volume down, physical devices only
-- `4`: Action button, iOS 17+ and supported hardware only
-- `5`: Camera button, iOS 18+ and supported hardware only
-
-**Response:**
-```json
-{
-  "message": "pressed key"
-}
-```
-
-## Features
-
-### UI State Extraction
-- **Accessibility Tree**: Compressed representation of the UI hierarchy with memory addresses removed
-- **Screenshots**: PNG format screen captures
-- **App State**: Current application context and keyboard status
-
-### Automation Capabilities
-- **App Launching**: Launch any installed app by bundle identifier
-- **Touch Interactions**: Single taps, double taps, long presses
-- **Gesture Recognition**: Swipe gestures between explicit start and end coordinates
-- **Text Input**: Automated typing with keyboard handling
-- **Hardware Keys**: Device button presses
-
-### Smart Features
-- **App Management**: Automatic app switching and state management
-- **Keyboard Detection**: Intelligent keyboard presence detection
-- **Focus Management**: Ensures proper element focus for text input
-- **Error Handling**: Comprehensive error reporting and validation
-
-## Client Usage
-
-The Portal is designed for automation clients that can:
-- send HTTP requests to the Portal endpoints
-- read accessibility tree state for UI understanding
-- combine `/state` and screenshots for visual verification
-- issue one action at a time and observe again after each action
-
-### Direct HTTP Example
-
-```python
-import requests
-
-base_url = "http://127.0.0.1:6643"
-
-print(requests.get(f"{base_url}/device/date").json())
-
-state = requests.get(f"{base_url}/state").json()
-print(state["phone_state"])
-
-screenshot = requests.get(f"{base_url}/vision/screenshot")
-with open("screenshot.png", "wb") as f:
-    f.write(screenshot.content)
-
-requests.post(
-    f"{base_url}/inputs/launch",
-    json={"bundleIdentifier": "com.apple.Preferences"},
-)
-```
-
-### Mobilerun CLI
-
-After the Portal health checks succeed, install Mobilerun in Python
-`>=3.11,<3.14` and point it at the local Portal URL:
-
-```bash
-uv pip install mobilerun
-
-mobilerun device ui --ios --device http://127.0.0.1:6643
-mobilerun device screenshot --ios --device http://127.0.0.1:6643
-mobilerun device press home --ios --device http://127.0.0.1:6643
-mobilerun device start com.apple.Preferences --ios --device http://127.0.0.1:6643
-```
-
-Run an LLM-backed task with any configured Mobilerun provider:
-
-```bash
-mobilerun run "Open Settings and tell me iOS version that is currently installed" \
-  --ios \
-  --device http://127.0.0.1:6643 \
-  --provider <provider> \
-  --model <model>
-```
-
-Example Gemini API-key run:
-
-```bash
-export GOOGLE_API_KEY="$(tr -d '\n' < "<google-key-file>")"
-export GEMINI_API_KEY="$GOOGLE_API_KEY"
-
-mobilerun run "Open Settings and tell me iOS version that is currently installed" \
-  --ios \
-  --device http://127.0.0.1:6643 \
-  --provider GoogleGenAI \
-  --model gemini-3.1-flash-lite
-```
-
-For screenshot-backed reasoning, enable vision:
-
-```bash
-mobilerun run "Open Settings and tell me iOS version that is currently installed" \
-  --ios \
-  --device http://127.0.0.1:6643 \
-  --provider GoogleGenAI \
-  --model gemini-3.1-flash-lite \
-  --vision
-```
-
-## Technical Details
-
-### Dependencies
-- **FlyingFox**: HTTP server framework for Swift
-- **XCTest**: iOS testing framework for UI automation
-- **SwiftUI**: User interface framework
-
-### Server Configuration
-- **Port**: 6643, or the next available port up to 6652
-- **Protocol**: HTTP/1.1
-- **Content Types**: JSON, PNG images
-- **Threading**: Async/await support
-
-### Coordinate System
-- Uses iOS coordinate system (points, not pixels)
-- Rectangle format: `"{{x,y},{width,height}}"`
-- Swipe coordinates use explicit start and end points
-
-## Limitations
-
-- Requires iOS testing environment to run
-- Limited to apps accessible through XCUITest
-- Network access required for remote operation
-- Some system-level interactions may be restricted
-
-## Security Considerations
-
-- The portal provides full device automation access
-- Should only be used in controlled testing environments
-- Network access should be restricted to trusted clients
-- Consider implementing authentication for production use
-
-## Contributing
-
-This project is part of the larger Droidrun automation framework. Contributions should focus on:
-- Enhanced UI state extraction
-- Additional gesture support
-- Improved error handling
-- Performance optimizations
-
-## License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
----
-
-**Note**: This is the iOS portal component of the Droidrun framework. For complete automation workflows, integrate with the corresponding agent component that orchestrates automation tasks using this portal's API.
+The unit tests cover the session logic, key parsing, system actions, picture stamps, signaling, the direct
+backend's key map, and the frames of a shared screen. `cargo test --lib` in `Direct/` covers how finger
+paths are smoothed.
+
+A debug build launched with `SKYDIVE_DIRECT_CHECK=1` checks direct control on the phone: it goes home, opens
+search, types and clears, opens the app switcher and Control Center, and notes how each step went and how
+loud the microphone was in the app's `Documents/direct-check.txt`.
+
+Don't judge speed or smoothness while a log stream from a Mac (Console, `idevicesyslog`) is attached to the
+phone: the stream alone keeps more than one of its cores busy and makes its animations stutter.
+
+The session writes each command ChatGPT sent and its result to the phone's log (subsystem
+`com.mobilerun.portal`), without typed text or single characters.
