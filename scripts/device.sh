@@ -13,15 +13,6 @@ if ! xcodebuild build -project Autopilot.xcodeproj -scheme Autopilot -destinatio
   -derivedDataPath build -allowProvisioningUpdates -quiet "${ids[@]}" 2>&1 | tee "$log"; then
   if grep -q "No Accounts" "$log"; then
     echo "Sign in under Xcode > Settings > Apple Accounts, then run this again." >&2
-  elif grep -q "application-groups" "$log"; then
-    app="$(xcodebuild -showBuildSettings -project Autopilot.xcodeproj -target Autopilot "${ids[@]}" 2>/dev/null |
-      sed -n 's/^ *PRODUCT_BUNDLE_IDENTIFIER = //p')"
-    cat >&2 <<HINT
-
-Your team has no app group group.$app yet, and only Xcode can add one. Once: open Autopilot.xcodeproj in
-Xcode and, for the targets Autopilot and AutopilotBroadcast, click + under Signing & Capabilities > App Groups
-and enter group.$app. Then run this again. The changes Xcode makes to the project files can be undone after.
-HINT
   fi
   exit 1
 fi

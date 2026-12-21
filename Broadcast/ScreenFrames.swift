@@ -1,12 +1,43 @@
+import CryptoKit
 import Foundation
+import Security
 
-/// How the broadcast extension hands the screen to the app: BGRA frames over a socket in the folder the
-/// two share.
+/// How the broadcast extension hands the screen to the app: BGRA frames over a connection inside the phone.
+/// Any app can reach the app's loopback port, so each end first proves it holds the key the app left in the
+/// keychain group only the two share. The extension asks first, so it sends the screen only to the app.
 enum ScreenFrames {
     /// The short edge of the pictures a session sends.
     static let shortEdge = 540
     static let headerSize = 32
     private static let magic: UInt32 = 0x534B_5946
+    private static let nonceSize = 32
+    private static let proofSize = 32
+
+    /// Where the app listens, and the key both ends prove themselves with.
+    struct Ticket: Equatable {
+        static let keySize = 32
+        var port: UInt16
+        var key: [UInt8]
+
+        init(port: UInt16, key: [UInt8]) {
+            self.port = port
+            self.key = key
+        }
+
+        /// A ticket with a new random key.
+        init?(port: UInt16) {
+            guard let key = ScreenFrames.random(Self.keySize) else { return nil }
+            self.init(port: port, key: key)
+        }
+
+        init?(_ data: Data) {
+            guard data.count == 2 + Self.keySize else { return nil }
+            let bytes = [UInt8](data)
+            self.init(port: UInt16(bytes[0]) << 8 | UInt16(bytes[1]), key: Array(bytes[2...]))
+        }
+
+        var encoded: Data { Data([UInt8(port >> 8), UInt8(port & 0xFF)] + key) }
+    }
 
     struct Header: Equatable {
         var width: Int
@@ -55,28 +86,57 @@ enum ScreenFrames {
         return (max(2, Int((Double(width) * scale).rounded())), max(2, Int((Double(height) * scale).rounded())))
     }
 
-    /// Where the app listens, or nil when the app and the extension share no folder.
-    static var socketPath: String? {
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "AutopilotGroup") as? String,
-              let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return nil }
-        return folder.appendingPathComponent("screen").path
+    private static func random(_ count: Int) -> [UInt8]? {
+        var bytes = [UInt8](repeating: 0, count: count)
+        return SecRandomCopyBytes(kSecRandomDefault, count, &bytes) == errSecSuccess ? bytes : nil
     }
 
-    private static func address(_ path: String) -> sockaddr_un? {
-        var address = sockaddr_un()
-        let bytes = Array(path.utf8)
-        // Zero-filled, so the path stays terminated as long as it leaves a byte free.
-        guard bytes.count < MemoryLayout.size(ofValue: address.sun_path) else { return nil }
-        address.sun_family = sa_family_t(AF_UNIX)
-        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
-        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes) }
+    // MARK: Ticket
+
+    /// The ticket's keychain item, or nil when this build names no shared keychain group.
+    private static var item: [CFString: Any]? {
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "AutopilotKeychainGroup") as? String,
+              !group.isEmpty else { return nil }
+        return [kSecClass: kSecClassGenericPassword, kSecAttrService: "com.mobilerun.autopilot.screen", kSecAttrAccessGroup: group]
+    }
+
+    /// Leaves `ticket` for the extension. False when the keychain refused it.
+    static func publish(_ ticket: Ticket) -> Bool {
+        guard var add = item else { return false }
+        SecItemDelete(add as CFDictionary)
+        add[kSecValueData] = ticket.encoded
+        add[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+    }
+
+    static func withdraw() {
+        if let item { SecItemDelete(item as CFDictionary) }
+    }
+
+    /// The app's ticket, or nil while it leaves none.
+    static func ticket() -> Ticket? {
+        guard var query = item else { return nil }
+        query[kSecReturnData] = true
+        query[kSecMatchLimit] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        return Ticket(data)
+    }
+
+    // MARK: Connection
+
+    private static func loopback(_ port: UInt16) -> sockaddr_in {
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = port.bigEndian
+        address.sin_addr.s_addr = in_addr_t(0x7F00_0001).bigEndian
         return address
     }
 
-    private static func with<T>(_ address: sockaddr_un, _ body: (UnsafePointer<sockaddr>, socklen_t) -> T) -> T {
-        var address = address
-        return withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { body($0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+    private static func with<T>(_ address: inout sockaddr_in, _ body: (UnsafeMutablePointer<sockaddr>, socklen_t) -> T) -> T {
+        withUnsafeMutablePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { body($0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
     }
 
@@ -85,31 +145,71 @@ enum ScreenFrames {
         setsockopt(fd, SOL_SOCKET, option, &value, socklen_t(MemoryLayout<Int32>.size))
     }
 
-    /// A socket listening at `path`, or -1.
-    static func listen(at path: String) -> Int32 {
-        guard let address = address(path) else { return -1 }
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+    /// A socket listening on a free loopback port, with the port, or nil.
+    static func listen() -> (fd: Int32, port: UInt16)? {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return nil }
+        var address = loopback(0)
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        guard with(&address, { bind(fd, $0, $1) }) == 0, Darwin.listen(fd, 1) == 0,
+              with(&address, { pointer, _ in getsockname(fd, pointer, &size) }) == 0 else {
+            close(fd)
+            return nil
+        }
+        return (fd, UInt16(bigEndian: address.sin_port))
+    }
+
+    /// A socket connected to the app at `ticket` once both ends have proved they hold its key, or -1.
+    static func connect(_ ticket: Ticket) -> Int32 {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { return -1 }
-        unlink(path)
-        guard with(address, { bind(fd, $0, $1) }) == 0, Darwin.listen(fd, 1) == 0 else {
+        set(fd, SO_NOSIGPIPE, 1)
+        set(fd, SO_SNDBUF, 1 << 20)
+        var address = loopback(ticket.port)
+        guard with(&address, { Darwin.connect(fd, $0, $1) }) == 0, greetApp(fd, ticket.key) else {
             close(fd)
             return -1
         }
         return fd
     }
 
-    /// A socket connected to the app, or -1 when it isn't listening.
-    static func connect(to path: String) -> Int32 {
-        guard let address = address(path) else { return -1 }
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { return -1 }
-        set(fd, SO_NOSIGPIPE, 1)
-        set(fd, SO_SNDBUF, 1 << 20)
-        guard with(address, { Darwin.connect(fd, $0, $1) }) == 0 else {
-            close(fd)
-            return -1
+    private static func proof(_ key: [UInt8], _ who: String, _ nonce: [UInt8]) -> [UInt8] {
+        Array(HMAC<SHA256>.authenticationCode(for: Array(who.utf8) + nonce, using: SymmetricKey(data: key)))
+    }
+
+    private static func proves(_ code: [UInt8], _ key: [UInt8], _ who: String, _ nonce: [UInt8]) -> Bool {
+        HMAC<SHA256>.isValidAuthenticationCode(code, authenticating: Array(who.utf8) + nonce, using: SymmetricKey(data: key))
+    }
+
+    /// The extension's half of the greeting: true when the other end is the app. It waits longer than the
+    /// app gives a connection that says nothing, so one such can't keep it out.
+    private static func greetApp(_ fd: Int32, _ key: [UInt8]) -> Bool {
+        guard let mine = random(nonceSize), put(fd, mine),
+              let reply = take(fd, nonceSize + proofSize, within: 3_000, while: { true }),
+              proves(Array(reply[nonceSize...]), key, "app", mine) else { return false }
+        return put(fd, proof(key, "extension", Array(reply[..<nonceSize])))
+    }
+
+    /// The app's half of the greeting: true when the other end is the extension.
+    static func greetExtension(_ fd: Int32, _ key: [UInt8], while going: () -> Bool) -> Bool {
+        guard let theirs = take(fd, nonceSize, within: 1_000, while: going), let mine = random(nonceSize),
+              put(fd, mine + proof(key, "app", theirs)),
+              let answer = take(fd, proofSize, within: 1_000, while: going) else { return false }
+        return proves(answer, key, "extension", mine)
+    }
+
+    private static func put(_ fd: Int32, _ bytes: [UInt8]) -> Bool {
+        bytes.withUnsafeBytes { writeAll(fd, $0.baseAddress!, $0.count) }
+    }
+
+    /// `count` bytes, or nil when they don't come within about `ms`.
+    private static func take(_ fd: Int32, _ count: Int, within ms: UInt64, while going: () -> Bool) -> [UInt8]? {
+        let until = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + ms * 1_000_000
+        var bytes = [UInt8](repeating: 0, count: count)
+        let done = bytes.withUnsafeMutableBytes {
+            readAll(fd, $0.baseAddress!, count) { going() && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) < until }
         }
-        return fd
+        return done ? bytes : nil
     }
 
     /// The next connection to `listener`, or -1 if none came within `ms`.
