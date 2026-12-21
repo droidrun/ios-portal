@@ -6,7 +6,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 udid="${1:?Usage: scripts/pair.sh <device udid>}"
-bundle="${AUTOPILOT_BUNDLE_ID:-com.mobilerun.autopilot}"
+app=build/Build/Products/Debug-iphoneos/Autopilot.app
+bundle="${AUTOPILOT_BUNDLE_ID:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist" 2>/dev/null || true)}"
+[ -n "$bundle" ] || { echo "Install the app first (scripts/setup.sh), or set AUTOPILOT_BUNDLE_ID to its id." >&2; exit 1; }
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
 chmod 700 "$dir"

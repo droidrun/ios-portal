@@ -1,8 +1,8 @@
 #!/bin/bash
 # Sets iOS Autopilot up on a connected iPhone or iPad: builds it, installs it and pairs the phone.
 # Usage: scripts/setup.sh [device udid]
-# Set DEVELOPMENT_TEAM if this Mac signs for more than one Apple team, and AUTOPILOT_BUNDLE_ID if
-# com.mobilerun.autopilot is taken for your team.
+# Set DEVELOPMENT_TEAM if this Mac signs for more than one Apple team. The app id is
+# com.mobilerun.autopilot.<team id>; set AUTOPILOT_BUNDLE_ID to use another.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,10 +38,10 @@ fi
 
 DEVELOPMENT_TEAM="$team" scripts/device.sh "$udid"
 
-bundle="${AUTOPILOT_BUNDLE_ID:-com.mobilerun.autopilot}"
+bundle="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' build/Build/Products/Debug-iphoneos/Autopilot.app/Info.plist)"
 if xcrun devicectl device info files --device "$udid" --domain-type appDataContainer --domain-identifier "$bundle" \
   --subdirectory Documents 2>/dev/null | grep -q direct-pairing.plist; then
   echo "This phone is already paired. Open iOS Autopilot."
 else
-  scripts/pair.sh "$udid"
+  AUTOPILOT_BUNDLE_ID="$bundle" scripts/pair.sh "$udid"
 fi

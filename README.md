@@ -24,9 +24,9 @@ developers:
 
 ## Set it up on an iPhone or iPad
 
-You need a Mac with Xcode 27 and an Apple developer team with the Network Extensions capability (free
-personal teams don't have it). The phone needs iOS 18 or newer and Developer Mode on. Connect it, unlock it,
-and run:
+You need a Mac with Xcode 27, signed in (Xcode > Settings > Apple Accounts) to an Apple developer team with
+the Network Extensions capability (free personal teams don't have it). The phone needs iOS 18 or newer and
+Developer Mode on. Connect it, unlock it, and run:
 
 ```sh
 scripts/setup.sh
@@ -35,6 +35,9 @@ scripts/setup.sh
 It builds the app, installs it and pairs the phone, which asks you to trust the Mac. It finds the phone and
 your team by itself. With more than one of either it lists them and asks which:
 `DEVELOPMENT_TEAM=<team id> scripts/setup.sh <device udid>`. Run it again to update the app.
+
+The first time, it stops once to have you add the app's group in Xcode, which Apple lets only Xcode do. It
+says where to click; then run it again.
 
 The part that controls the phone is written in Rust. With [Rust](https://rustup.rs) and
 `rustup target add aarch64-apple-ios` it is built from source. Without Rust, the build downloads the copy
@@ -55,10 +58,9 @@ This has run on iOS 27.2 only. On iOS 18 to 26 the app takes the same route, and
 a phone. From a Mac those versions take the same touches and keys once Xcode 27's developer disk image is on
 the phone; whether they let the app reach the services from the phone itself isn't known.
 
-If `com.mobilerun.autopilot` is taken for your team, add `AUTOPILOT_BUNDLE_ID=<your own id>` in front of the command. The
-app and its screen-sharing extension share an app group, `group.<bundle id>`, which Xcode adds to your team
-by itself. If `xcodebuild` says **No Accounts** although Xcode is signed in, pick your team for each target
-in Xcode and build there once: the command line then finds the profiles Xcode made.
+The app's id is `com.mobilerun.autopilot.<your team id>`, so it is free on every team. To use another, add
+`AUTOPILOT_BUNDLE_ID=<id>` in front of the command. The app and its screen-sharing extension share the app
+group `group.<app id>`. If the build says **No Accounts**, sign in again under Xcode > Settings > Apple Accounts.
 
 ## Use it
 
