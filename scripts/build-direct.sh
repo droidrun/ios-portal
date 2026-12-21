@@ -51,7 +51,11 @@ case "$what" in
   pair) if can_build; then build_pair; else download; fi ;;
   package)
     build_lib
-    build_pair
+    # One pairing tool for Apple silicon and Intel Macs.
+    run_cargo build --release --bin skydive-pair --target aarch64-apple-darwin --target x86_64-apple-darwin
+    mkdir -p target/release
+    lipo -create -output target/release/skydive-pair \
+      target/aarch64-apple-darwin/release/skydive-pair target/x86_64-apple-darwin/release/skydive-pair
     tar -czf "target/skydive-direct-$(version).tar.gz" \
       -C target/aarch64-apple-ios/release libskydive_direct.a -C ../../release skydive-pair
     ;;
