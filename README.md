@@ -20,7 +20,8 @@ session logic, ported from the Android Portal. For the screen and the touches it
 developers:
 
 - **Touches and keys** go through the phone's own developer services, the ones Xcode uses from a Mac. The
-  app reaches them from the phone itself, after a one-time pairing from a Mac.
+  app reaches them from the phone itself, after a one-time pairing: on the phone from iOS 27, from a Mac
+  before that.
 - **The screen** is shared with the app the way a video call shares it: you tap **Start Sharing** when a
   session starts.
 
@@ -51,12 +52,19 @@ Then, in the app, which the phone lists as **Autopilot**:
 3. Say what you want done, for example "open Calculator and work out 12 times 34".
 
 The card says **Controls this iPhone directly** once the phone is paired, and from then on no Mac is needed.
-A restart is the exception: the services come from the developer disk image that Xcode puts on the phone,
-and a restart removes it until the phone next meets the Mac.
 
-This has run on iOS 27.2 only. On iOS 18 to 26 the app takes the same route, and that hasn't been tried on
-a phone. From a Mac those versions take the same touches and keys once Xcode 27's developer disk image is on
-the phone; whether they let the app reach the services from the phone itself isn't known.
+From iOS 27 the app can pair by itself, with no Mac: tap **Pair this iPhone** (or **Pair this iPhone again**
+in the options), then in Settings > Privacy & Security > Developer Mode tap **Pair with Autopilot** and type
+the code from the notification.
+
+The services come with the developer disk image, which a phone that was never used with Xcode doesn't have.
+When it's missing, the app downloads it (about 20 MB, once) and loads it, so that session needs the internet
+and can take up to a minute to connect. iOS 27.2 keeps the image after a restart.
+
+This has run on iOS 27.2 only. On iOS 18 to 26 the app takes the same route and loads those versions' kind of
+disk image, and neither has been tried on a phone. From a Mac those versions take the same touches and keys
+once Xcode 27's developer disk image is on the phone; whether they let the app reach the services from the
+phone itself isn't known.
 
 The app's id is `com.mobilerun.autopilot.<your team id>`, so it is free on every team. To use another, add
 `AUTOPILOT_BUNDLE_ID=<id>` in front of the command. If the build says **No Accounts**, sign in again under
@@ -96,9 +104,10 @@ ChatGPT sees the screen as video you share with the app. A broadcast extension (
 screen to the app, up to 30 frames a second, over a connection inside the phone. Other apps can reach it
 too, so first each end proves it holds a key the app keeps in a keychain group only the two share.
 
-`scripts/pair.sh` makes the pairing file and copies it into the app. The file gives control of the phone to
-whoever holds it. It stays inside the app, out of backups, and the script deletes its own copy. Delete the
-app to remove it.
+`scripts/pair.sh` makes the pairing file and copies it into the app. From iOS 27 the app makes it itself: it
+waits on the local network as a computer the phone can pair with (`Direct/src/pair.rs`). The file gives
+control of the phone to whoever holds it. It stays inside the app, out of backups, and the script deletes its
+own copy. Delete the app to remove it.
 
 What to know:
 
@@ -114,6 +123,9 @@ What to know:
 - The developer services can show the screen too, but not well enough: a screenshot takes most of a
   second, and while they stream video iOS silences every app's microphone, as it does for iPhone Mirroring.
 - Developer Mode must stay on.
+- The developer disk image is the copy of Xcode's that other tools use too
+  ([doronz88/DeveloperDiskImage](https://github.com/doronz88/DeveloperDiskImage)), fixed to one version and
+  checked by hash. Apple signs each load for the phone, as it does for Xcode.
 - Mac shortcuts for system actions (Cmd+H, Cmd+Tab, Cmd+Space) and swipes up from the bottom edge do
   nothing when they come from these services, so the app presses the Home button instead: once for home,
   twice for the app switcher.
@@ -154,7 +166,7 @@ away, as you would. Locking the phone isn't offered: it would end the session.
 
 ## Limits
 
-- There is no App Store build: the app is built and paired from a Mac.
+- There is no App Store build: the app is built from a Mac, and on iOS 18 to 26 also paired from one.
 - No drawing on screen: iOS can't draw over other apps, so the session doesn't offer it to ChatGPT, and
   refuses the lines and boxes it sends anyway. Text it places on screen is read aloud instead.
 - The phone stays awake while a session runs. If you lock it yourself, ChatGPT sees a black screen until

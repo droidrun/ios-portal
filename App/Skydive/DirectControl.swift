@@ -4,7 +4,8 @@ import os
 import UIKit
 
 /// Controls this phone through its own developer services, with no Mac: the app reaches them through its
-/// loopback VPN with a pairing file made once from a Mac (scripts/pair.sh).
+/// loopback VPN with a pairing file made once, on the phone from iOS 27 (`PhonePairing`), else from a Mac
+/// (scripts/pair.sh).
 /// It touches the screen and doesn't see it: the services' screenshots take most of a second each, and while
 /// they stream the screen as video iOS silences every app's microphone, as it does for iPhone Mirroring.
 /// The user shares the screen with the app instead (`ScreenFeed`).
@@ -13,7 +14,8 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         let errorDescription: String?
     }
 
-    /// The pairing file scripts/pair.sh copies in. It gives control of this phone: never log or share it.
+    /// The pairing file `PhonePairing` saves or scripts/pair.sh copies in. It gives control of this phone: never
+    /// log or share it.
     static let pairingFile = URL.documentsDirectory.appending(path: "direct-pairing.plist")
 
     static var ready: Bool { FileManager.default.fileExists(atPath: pairingFile.path) }
@@ -52,6 +54,14 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
 
     deinit {
         if let session { sd_close(session) }
+    }
+
+    /// The session, now owned by the caller, which must close it.
+    private func takeSession() -> OpaquePointer? {
+        lock.withLock {
+            defer { held = nil }
+            return held
+        }
     }
 
     func info() async throws -> RunnerClient.Info {
@@ -163,8 +173,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
 
     func close() {
         interrupted()
-        let session = session
-        self.session = nil
+        let session = takeSession()
         Loopback.stop()
         work.async { [self] in
             guard let session else { return }
@@ -206,22 +215,43 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     private func open() async throws {
         if opened { return }
         try await Loopback.start()
-        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+        // The disk image is downloaded only once the phone turns out to have none loaded.
+        if try await connect(image: DiskImage.downloaded?.path) { return }
+        let image: URL
+        do {
+            image = try await DiskImage.download()
+        } catch {
+            throw Failure(errorDescription: "Couldn't load the developer disk image: \(error.localizedDescription).")
+        }
+        // Stopped during the download: nothing would close a connection opened now.
+        try Task.checkCancellation()
+        _ = try await connect(image: image.path)
+    }
+
+    /// Connects in a new session, which loads the disk image at `image` if the phone has none. False when the
+    /// phone has none and `image` is nil.
+    private func connect(image: String?) async throws -> Bool {
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Bool, Error>) in
             work.async { [self] in
-                if session == nil {
-                    session = sd_open(Loopback.address, Self.pairingFile.path, nil, { _, text in
-                        guard let text else { return }
-                        DirectControl.logger.notice("\(String(cString: text), privacy: .public)")
-                    })
-                }
+                if let old = takeSession() { sd_close(old) }
+                session = sd_open(Loopback.address, Self.pairingFile.path, image, nil, { _, text in
+                    guard let text else { return }
+                    DirectControl.logger.notice("\(String(cString: text), privacy: .public)")
+                })
                 guard let session else { return c.resume(throwing: Failure(errorDescription: "Direct control couldn't start")) }
                 var err = [CChar](repeating: 0, count: 1024)
                 if sd_connect(session, &err, err.count) == 0 {
                     opened = true
-                    c.resume()
+                    c.resume(returning: true)
                 } else {
-                    Self.logger.error("Connect failed: \(String(cString: err), privacy: .public)")
-                    c.resume(throwing: Failure(errorDescription: "Couldn't reach this iPhone's control services. Run scripts/pair.sh from your Mac again."))
+                    let why = String(cString: err)
+                    Self.logger.error("Connect failed: \(why, privacy: .public)")
+                    if image == nil && why.contains("disk image isn't loaded") { return c.resume(returning: false) }
+                    if why.contains("disk image") || why.hasPrefix("image mounter") {
+                        return c.resume(throwing: Failure(errorDescription: "Couldn't load the developer disk image. Check the internet connection and try again."))
+                    }
+                    let again = PhonePairing.available ? "Pair this iPhone again in Skydive options." : "Run scripts/pair.sh from your Mac again."
+                    c.resume(throwing: Failure(errorDescription: "Couldn't reach this iPhone's control services. \(again)"))
                 }
             }
         }

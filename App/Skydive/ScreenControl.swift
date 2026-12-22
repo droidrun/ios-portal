@@ -81,7 +81,7 @@ enum Control {
         #if targetEnvironment(simulator)
         return "Start the control runner from your Mac"
         #else
-        return "Pair this iPhone from your Mac first"
+        return PhonePairing.available ? "Not paired with this iPhone yet" : "Pair this iPhone from your Mac first"
         #endif
     }
 }

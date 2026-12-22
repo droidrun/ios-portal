@@ -18,7 +18,9 @@ path = "src/bin/skydive-probe.rs"
 [dependencies]
 idevice = { git = "https://github.com/jkcoxson/idevice", rev = "49e95846aede47a819177fcd51fcfbf92f1087a1", default-features = false, features = [
   "ring", "rsd", "core_device", "core_device_proxy", "display_stream", "tunnel_tcp_stack", "remote_pairing", "usbmuxd",
+  "cryptexd", "mobile_image_mounter", "tss",
 ] }
+plist = "1.10"
 tokio = { version = "1.43", features = ["rt-multi-thread", "time", "macros", "net", "sync"] }
 
 [profile.release]
