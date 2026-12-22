@@ -72,8 +72,22 @@ final class SkydiveController: ObservableObject {
         }
     }
 
+    /// Shows the session in a window over other apps. Until the user chooses, only where no Dynamic Island
+    /// shows the replies.
+    var windowReplies: Bool {
+        get { windowChoice ?? !ReplyIsland.available }
+        set {
+            windowChoice = newValue
+            UserDefaults.standard.set(newValue, forKey: "windowReplies")
+            guard running else { return }
+            if newValue { openWindow() } else { window.close() }
+        }
+    }
+    @Published private var windowChoice = UserDefaults.standard.object(forKey: "windowReplies") as? Bool
+
     private let account = ChatGptAccount.shared
     private let island = ReplyIsland()
+    private let window = ReplyWindow()
     /// Replies shown without being read aloud: like spoken ones, the same reply isn't repeated.
     private let shown = SpokenReplies()
     private var signInTask: Task<Void, Never>?
@@ -183,6 +197,7 @@ final class SkydiveController: ObservableObject {
         if islandReplies { island.start() }
         label = nil
         muted = false
+        if windowReplies { openWindow() }
         // In direct control the screen goes to ChatGPT as video, which iOS only gives an app while the
         // user shares the screen with it.
         if Control.direct {
@@ -206,6 +221,11 @@ final class SkydiveController: ObservableObject {
         connectTask = task
         lastConnect = task
     }
+
+    private func openWindow() { window.open(ReplyWindowView().environmentObject(self)) }
+
+    /// In the app the card shows what the window does.
+    func cameToFront() { window.hide() }
 
     /// Shows the Start Sharing sheet again, for a user who closed it.
     func askForSharing() {
@@ -349,6 +369,7 @@ final class SkydiveController: ObservableObject {
         voice?.close()
         voice = nil
         island.end()
+        window.close()
         speaking = false
         peer?.close()
         peer = nil
