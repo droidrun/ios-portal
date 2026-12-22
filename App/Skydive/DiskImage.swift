@@ -41,10 +41,23 @@ enum DiskImage {
         ]
     }
 
-    /// The folder with the image, downloaded the first time. Each file is kept only once its hash matches.
-    static func prepare() async throws -> URL {
-        let root = URL.applicationSupportDirectory.appending(path: "DiskImage", directoryHint: .isDirectory)
-        let dir = root.appending(path: "\(kind)-\(version.prefix(7))", directoryHint: .isDirectory)
+    private static let root = URL.applicationSupportDirectory.appending(path: "DiskImage", directoryHint: .isDirectory)
+    private static var folder: URL { root.appending(path: "\(kind)-\(version.prefix(7))", directoryHint: .isDirectory) }
+
+    /// The folder with the image, if it is downloaded already.
+    static var downloaded: URL? {
+        let dir = folder
+        return files.allSatisfy { size(dir.appending(path: $0.name)) == $0.size } ? dir : nil
+    }
+
+    private static func size(_ file: URL) -> Int? {
+        try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize
+    }
+
+    /// Downloads the image, or what is missing of it, and returns its folder. A file is kept only once its hash
+    /// matches.
+    static func download() async throws -> URL {
+        let dir = folder
         let fm = FileManager.default
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         // An image of another version is no longer used.
@@ -53,7 +66,7 @@ enum DiskImage {
         }
         for file in files {
             let target = dir.appending(path: file.name)
-            if (try? target.resourceValues(forKeys: [.fileSizeKey]).fileSize) == file.size { continue }
+            if size(target) == file.size { continue }
             guard let url = URL(string: source + kind + "/" + file.name) else { continue }
             let (temp, response) = try await URLSession.shared.download(from: url)
             defer { try? fm.removeItem(at: temp) }

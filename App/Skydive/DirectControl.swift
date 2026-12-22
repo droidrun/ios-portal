@@ -207,30 +207,39 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
 
     private func open() async throws {
         if opened { return }
-        // Only needed when the phone has no disk image loaded: until then a failed download doesn't matter.
-        var image: String?
-        var imageProblem: String?
-        do { image = try await DiskImage.prepare().path } catch { imageProblem = error.localizedDescription }
         try await Loopback.start()
-        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+        // The disk image is downloaded only once the phone turns out to have none loaded, as after a restart.
+        if try await connect(image: DiskImage.downloaded?.path) { return }
+        let image: URL
+        do {
+            image = try await DiskImage.download()
+        } catch {
+            throw Failure(errorDescription: "Couldn't load the developer disk image: \(error.localizedDescription).")
+        }
+        _ = try await connect(image: image.path)
+    }
+
+    /// Connects in a new session, which loads the disk image at `image` if the phone has none. False when the
+    /// phone has none and `image` is nil.
+    private func connect(image: String?) async throws -> Bool {
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Bool, Error>) in
             work.async { [self] in
-                if session == nil {
-                    session = sd_open(Loopback.address, Self.pairingFile.path, image, nil, { _, text in
-                        guard let text else { return }
-                        DirectControl.logger.notice("\(String(cString: text), privacy: .public)")
-                    })
-                }
+                if let old = session { sd_close(old) }
+                session = sd_open(Loopback.address, Self.pairingFile.path, image, nil, { _, text in
+                    guard let text else { return }
+                    DirectControl.logger.notice("\(String(cString: text), privacy: .public)")
+                })
                 guard let session else { return c.resume(throwing: Failure(errorDescription: "Direct control couldn't start")) }
                 var err = [CChar](repeating: 0, count: 1024)
                 if sd_connect(session, &err, err.count) == 0 {
                     opened = true
-                    c.resume()
+                    c.resume(returning: true)
                 } else {
                     let why = String(cString: err)
                     Self.logger.error("Connect failed: \(why, privacy: .public)")
+                    if image == nil && why.contains("disk image isn't loaded") { return c.resume(returning: false) }
                     if why.contains("disk image") || why.hasPrefix("image mounter") {
-                        let detail = imageProblem ?? "check the internet connection and try again"
-                        return c.resume(throwing: Failure(errorDescription: "Couldn't load the developer disk image: \(detail)."))
+                        return c.resume(throwing: Failure(errorDescription: "Couldn't load the developer disk image. Check the internet connection and try again."))
                     }
                     let again = PhonePairing.available ? "Pair this iPhone again in Skydive options." : "Run scripts/pair.sh from your Mac again."
                     c.resume(throwing: Failure(errorDescription: "Couldn't reach this iPhone's control services. \(again)"))

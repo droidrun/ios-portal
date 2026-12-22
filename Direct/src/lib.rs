@@ -79,10 +79,12 @@ type Note = Arc<dyn Fn(&str) + Send + Sync>;
 impl SdSession {
     fn call(&self, job: Job) -> Result<(), Failed> {
         let tx = self.tx.as_ref().ok_or("closed")?;
+        // Connecting may load the disk image, which takes longer than any other request.
+        let limit = if matches!(job, Job::Connect) { OPEN_TIMEOUT + Duration::from_secs(5) } else { CALL_TIMEOUT };
         let (reply, answer) = oneshot::channel();
         tx.send(Request { job, reply }).map_err(|_| "closed")?;
         self.rt.block_on(async {
-            match tokio::time::timeout(CALL_TIMEOUT, answer).await {
+            match tokio::time::timeout(limit, answer).await {
                 Ok(Ok(result)) => result,
                 Ok(Err(_)) => Err("closed".into()),
                 // How far it got isn't known. Dropping `answer` tells the worker to give it up.
