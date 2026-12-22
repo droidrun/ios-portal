@@ -27,11 +27,11 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     private let points: CGSize
     private let lock = NSLock()
     private var held: OpaquePointer?
-    private var session: OpaquePointer? {
-        get { lock.withLock { held } }
-        set { lock.withLock { held = newValue } }
-    }
+    private var session: OpaquePointer? { lock.withLock { held } }
     private var opened = false
+    /// Under `lock`: whether `held` is still being connected, and whether `close` was called.
+    private var connecting = false
+    private var closed = false
     /// Counts interruptions, under `lock`: keys still being sent stop once it moves on.
     private var interruptions = 0
     /// Where a finger left down by `touch` is. Only read and set on `work`.
@@ -173,7 +173,13 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
 
     func close() {
         interrupted()
-        let session = takeSession()
+        let session = lock.withLock { () -> OpaquePointer? in
+            closed = true
+            defer { held = nil }
+            // Connecting takes up to a minute while the disk image loads, and the next session waits for it.
+            if connecting, let held { sd_cancel(held) }
+            return held
+        }
         Loopback.stop()
         work.async { [self] in
             guard let session else { return }
@@ -223,24 +229,43 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         } catch {
             throw Failure(errorDescription: "Couldn't load the developer disk image: \(error.localizedDescription).")
         }
-        // Stopped during the download: nothing would close a connection opened now.
-        try Task.checkCancellation()
         _ = try await connect(image: image.path)
     }
 
     /// Connects in a new session, which loads the disk image at `image` if the phone has none. False when the
     /// phone has none and `image` is nil.
     private func connect(image: String?) async throws -> Bool {
+        let port = await PairingPort.find()
+        Self.logger.notice("Pairing service port: \(port.map(String.init) ?? "not found", privacy: .public)")
+        return try await connect(port: port, image: image)
+    }
+
+    private func connect(port: UInt16?, image: String?) async throws -> Bool {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Bool, Error>) in
             work.async { [self] in
                 if let old = takeSession() { sd_close(old) }
-                session = sd_open(Loopback.address, Self.pairingFile.path, image, nil, { _, text in
+                let new = sd_open(Loopback.address, port ?? 0, Self.pairingFile.path, image, nil, { _, text in
                     guard let text else { return }
                     DirectControl.logger.notice("\(String(cString: text), privacy: .public)")
                 })
-                guard let session else { return c.resume(throwing: Failure(errorDescription: "Direct control couldn't start")) }
+                guard let new else { return c.resume(throwing: Failure(errorDescription: "Direct control couldn't start")) }
+                let wanted = lock.withLock {
+                    if !closed { (held, connecting) = (new, true) }
+                    return !closed
+                }
+                // Closed meanwhile: nothing would close a connection made now.
+                guard wanted else {
+                    sd_close(new)
+                    return c.resume(throwing: CancellationError())
+                }
                 var err = [CChar](repeating: 0, count: 1024)
-                if sd_connect(session, &err, err.count) == 0 {
+                let code = sd_connect(new, &err, err.count)
+                let cut = lock.withLock {
+                    connecting = false
+                    return closed
+                }
+                if cut { return c.resume(throwing: CancellationError()) }
+                if code == 0 {
                     opened = true
                     c.resume(returning: true)
                 } else {
@@ -248,7 +273,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
                     Self.logger.error("Connect failed: \(why, privacy: .public)")
                     if image == nil && why.contains("disk image isn't loaded") { return c.resume(returning: false) }
                     if why.contains("disk image") || why.hasPrefix("image mounter") {
-                        return c.resume(throwing: Failure(errorDescription: "Couldn't load the developer disk image. Check the internet connection and try again."))
+                        return c.resume(throwing: Failure(errorDescription: "This iPhone didn't load the developer disk image. Try again, and check the internet connection if it keeps failing."))
                     }
                     let again = PhonePairing.available ? "Pair this iPhone again in Skydive options." : "Run scripts/pair.sh from your Mac again."
                     c.resume(throwing: Failure(errorDescription: "Couldn't reach this iPhone's control services. \(again)"))

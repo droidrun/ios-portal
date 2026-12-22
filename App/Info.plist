@@ -30,9 +30,10 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_remotepairing-pairable-host._tcp</string>
+		<string>_remotepairing._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Autopilot pairs with this iPhone over the local network.</string>
+	<string>Autopilot finds and pairs with this iPhone over the local network.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Autopilot never uses the camera.</string>
 	<key>NSMicrophoneUsageDescription</key>

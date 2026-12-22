@@ -2,6 +2,7 @@
 //! when the phone is plugged in. The app loads it itself when it's missing.
 //! The app downloads the files (DiskImage.swift); Apple signs each load for this phone.
 
+use crate::files::OneByOne;
 use crate::link::Tunnel;
 use idevice::{
     RsdService,
@@ -29,7 +30,7 @@ pub async fn load(tunnel: &mut Tunnel, dir: &Path) -> Result<(), String> {
         let parsed: plist::Dictionary = plist::from_bytes(&manifest).map_err(|e| format!("disk image manifest: {e}"))?;
         let identity = select_cryptex_build_identity(&parsed).map_err(|e| format!("disk image manifest: {e:?}"))?.clone();
         let assets = Cryptex1Assets::from_parts(image, trustcache, read("Image.dmg.cryptex_info")?, read("Image.dmg.root_hash")?, identity);
-        install_ddi(&mut tunnel.adapter, &mut tunnel.handshake, &assets).await.map_err(|e| format!("disk image: {e:?}"))?;
+        install_ddi(&mut OneByOne(&mut tunnel.adapter), &mut tunnel.handshake, &assets).await.map_err(|e| format!("disk image: {e:?}"))?;
     } else {
         let chip = tunnel
             .handshake
