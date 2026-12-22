@@ -129,7 +129,8 @@ final class CellularStart {
 /// The action between the two that switch Cellular Data in the user's shortcut.
 struct ConnectAutopilot: AppIntent {
     static let title: LocalizedStringResource = "Connect Autopilot"
-    static let description = IntentDescription("Lets Autopilot connect to this iPhone while Cellular Data is off. Put it after an action that turns Cellular Data off and before one that turns it back on.")
+    /// App Store Connect refuses a build whose description says "iPhone".
+    static let description = IntentDescription("Lets Autopilot connect while Cellular Data is off. Put it after an action that turns Cellular Data off and before one that turns it back on.")
     static let openAppWhenRun = true
 
     /// Never fails: a failed action ends the shortcut, which would leave Cellular Data off.
