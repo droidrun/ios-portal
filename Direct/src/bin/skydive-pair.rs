@@ -12,7 +12,7 @@ use std::os::unix::fs::PermissionsExt;
 
 const TUNNEL_SERVICE: &str = "com.apple.internal.dt.coredevice.untrusted.tunnelservice";
 
-async fn pair(udid: &str, out: &str) -> Result<(), String> {
+async fn pair(udid: &str, app: &str, out: &str) -> Result<(), String> {
     let mut usbmuxd = UsbmuxdConnection::default().await.map_err(|e| format!("usbmuxd: {e:?}"))?;
     let device = usbmuxd.get_device(udid).await.map_err(|e| format!("no device {udid} over USB: {e:?}"))?;
     let provider = device.to_provider(UsbmuxdAddr::default(), skydive_direct::RP_HOST);
@@ -26,7 +26,8 @@ async fn pair(udid: &str, out: &str) -> Result<(), String> {
     let mut xpc = RemoteXpcClient::new(stream).await.map_err(|e| format!("xpc: {e:?}"))?;
     xpc.do_handshake().await.map_err(|e| format!("xpc handshake: {e:?}"))?;
     let _ = xpc.recv_root().await;
-    let mut file = RpPairingFile::generate(skydive_direct::RP_HOST);
+    // The phone keeps one pairing per identity: each app gets its own, so pairing one leaves the others working.
+    let mut file = RpPairingFile::generate(&format!("{} {app}", skydive_direct::RP_HOST));
     let mut client = RemotePairingClient::new(xpc, skydive_direct::RP_HOST);
     eprintln!("Unlock the phone and tap Trust when it asks.");
     client.connect(&mut file, async || "000000".to_string()).await.map_err(|e| format!("pairing: {e:?}"))?;
@@ -37,11 +38,11 @@ async fn pair(udid: &str, out: &str) -> Result<(), String> {
 #[tokio::main]
 async fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let [_, udid, out] = args.as_slice() else {
-        eprintln!("usage: skydive-pair <udid> <output file>");
+    let [_, udid, app, out] = args.as_slice() else {
+        eprintln!("usage: skydive-pair <udid> <app id> <output file>");
         std::process::exit(2);
     };
-    match pair(udid, out).await {
+    match pair(udid, app, out).await {
         Ok(()) => eprintln!("Paired."),
         Err(e) => {
             eprintln!("{e}");

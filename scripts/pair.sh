@@ -13,7 +13,7 @@ dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
 chmod 700 "$dir"
 scripts/build-direct.sh pair
-Direct/target/release/skydive-pair "$udid" "$dir/direct-pairing.plist"
+Direct/target/release/skydive-pair "$udid" "$bundle" "$dir/direct-pairing.plist"
 xcrun devicectl device copy to --device "$udid" --domain-type appDataContainer --domain-identifier "$bundle" \
   --source "$dir/direct-pairing.plist" --destination Documents/direct-pairing.plist
 echo "Done. Open Autopilot: it now controls this iPhone itself."
