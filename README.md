@@ -117,7 +117,8 @@ What to know:
   the phone is on. So on cellular a session starts with a shortcut that turns Cellular Data off for a few
   seconds, lets the app connect, and turns it back on: iOS lets no app switch it. You add the shortcut once,
   and the app shows how the first time you start on cellular. The developer disk image has to be on the phone
-  by then, so start the first session on Wi-Fi, where no shortcut is needed.
+  by then, so start the first session on Wi-Fi, where no shortcut is needed. The shortcut has run in a
+  Simulator only: a start on a phone that is on cellular hasn't been tried.
 - Typing presses keys as a US hardware keyboard would, Option combinations included: English letters,
   digits, symbols, and accented letters such as é, ü, ñ and ç. Text in other scripts, and emoji, goes in
   from the clipboard instead: it replaces what you had copied, and iOS asks whether to allow the paste
