@@ -63,6 +63,7 @@
 		DB9ED71873FECB3EE5BAE39B /* SkydiveVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCFD606028AEE213442DD65F /* SkydiveVoice.swift */; };
 		DD03CEAE63DA40690E362844 /* PicturesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54F3D7CD967A52F1F685A3F5 /* PicturesTests.swift */; };
 		E9671AA149BD28A2E4403222 /* silence.caf in Resources */ = {isa = PBXBuildFile; fileRef = E8374D6A7B0FB5D7AE2B52AC /* silence.caf */; };
+		369268629F59E90A988457E9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E096D1068522FC96D9003501 /* PrivacyInfo.xcprivacy */; };
 		EAAB3F3F6FF6DFE821BDD0ED /* LoopbackHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = C058EB6FF0EE7DF1D6871E7C /* LoopbackHTTP.swift */; };
 		EEA32FC4E56F67AF4BA1E060 /* CaptureStamp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A23764D0732C7F0A82D51B62 /* CaptureStamp.swift */; };
 		F268C366C4CCDC488588E193 /* RunnerHandsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C178EFBB2E903BC058B07875 /* RunnerHandsTests.swift */; };
@@ -184,6 +185,7 @@
 		CDF24B165CC4F2D934A2FB5B /* Hands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hands.swift; sourceTree = "<group>"; };
 		DA54280D75A4BACB9BB4361D /* ReplyLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyLanguageTests.swift; sourceTree = "<group>"; };
 		E8374D6A7B0FB5D7AE2B52AC /* silence.caf */ = {isa = PBXFileReference; path = silence.caf; sourceTree = "<group>"; };
+		E096D1068522FC96D9003501 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		EC8441D8688226F4FFB01695 /* AutopilotApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutopilotApp.swift; sourceTree = "<group>"; };
 		EEA3821D24AC3C18C51A8834 /* EventSynth.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = EventSynth.h; sourceTree = "<group>"; };
 		F1A414DDF749D9E8A9550E13 /* AutopilotRunner.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AutopilotRunner.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -303,6 +305,7 @@
 				22FE8113FE4C547B62A61137 /* Assets.xcassets */,
 				0A462FDB7173B0FB347EEAA8 /* ContentView.swift */,
 				81D091CD8E5E98C3DADDA033 /* Info.plist */,
+				E096D1068522FC96D9003501 /* PrivacyInfo.xcprivacy */,
 				55D4B95C27DFD9C3245A2D8F /* Autopilot.entitlements */,
 				EC8441D8688226F4FFB01695 /* AutopilotApp.swift */,
 				7D44683C33CD72EFD3BD5B0B /* ScreenBroadcast.swift */,
@@ -532,6 +535,7 @@
 			files = (
 				BDC8C820766B50C69315E920 /* Assets.xcassets in Resources */,
 				E9671AA149BD28A2E4403222 /* silence.caf in Resources */,
+				369268629F59E90A988457E9 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

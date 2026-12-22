@@ -27,6 +27,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Autopilot never uses the camera.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>ChatGPT hears you while a Skydive session runs.</string>
 	<key>NSSupportsLiveActivities</key>
