@@ -2,6 +2,7 @@
 //! RemotePairing file: touches, keys and buttons, over one connection kept for the session.
 
 pub mod link;
+pub mod pair;
 
 use link::Link;
 use std::ffi::{CStr, CString, c_char, c_void};

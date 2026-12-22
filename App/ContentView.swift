@@ -78,6 +78,11 @@ struct SkydiveCard: View {
                 }
             }
             RunnerRow()
+            #if !targetEnvironment(simulator)
+            if !skydive.direct && PhonePairing.available {
+                PairingPanel()
+            }
+            #endif
         }
         .padding(16)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
@@ -146,6 +151,45 @@ struct RunnerRow: View {
     }
 }
 
+#if !targetEnvironment(simulator)
+/// Pairs this iPhone from the app, from iOS 27. Older phones pair from a Mac (scripts/pair.sh).
+struct PairingPanel: View {
+    @EnvironmentObject private var skydive: SkydiveController
+    @EnvironmentObject private var pairing: PhonePairing
+    var again = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            switch pairing.state {
+            case .waiting(let code, let retry):
+                Text(retry ? "That try didn't finish. Tap Pair with Autopilot again." : Self.steps)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                if let code {
+                    Text(code).font(.title2.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.foreground)
+                }
+                Button("Cancel", action: pairing.cancel)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.foreground)
+            case .idle, .failed:
+                Button(again ? "Pair this iPhone again" : "Pair this iPhone") {
+                    pairing.start { Task { await skydive.checkRunner() } }
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.foreground)
+                // Pairing plays silence to keep running, which would take the microphone from a session.
+                .disabled(skydive.running)
+                if case .failed(let why) = pairing.state {
+                    Text(why).font(.footnote).foregroundStyle(Theme.destructive)
+                }
+            }
+        }
+    }
+
+    private static let steps = "Open Settings → Privacy & Security → Developer Mode and tap Pair with Autopilot, then type the code a notification shows. If Developer Mode is off, turn it on there first: the iPhone restarts, then tap Pair this iPhone again."
+}
+#endif
+
 struct OptionsSheet: View {
     @EnvironmentObject private var skydive: SkydiveController
     @Environment(\.dismiss) private var dismiss
@@ -187,6 +231,15 @@ struct OptionsSheet: View {
                         Text("Each reply opens the Dynamic Island for a few seconds. The first time, iOS asks on the Lock Screen whether to allow Live Activities from Autopilot: this is what it is for.")
                     }
                 }
+                #if !targetEnvironment(simulator)
+                if skydive.direct && PhonePairing.available {
+                    Section {
+                        PairingPanel(again: true)
+                    } footer: {
+                        Text("Pair again if Autopilot can no longer control this iPhone, as after you change its passcode.")
+                    }
+                }
+                #endif
                 if skydive.signedIn {
                     Section {
                         Button("Sign out", role: .destructive) {

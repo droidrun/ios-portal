@@ -4,7 +4,8 @@ import os
 import UIKit
 
 /// Controls this phone through its own developer services, with no Mac: the app reaches them through its
-/// loopback VPN with a pairing file made once from a Mac (scripts/pair.sh).
+/// loopback VPN with a pairing file made once, on the phone from iOS 27 (`PhonePairing`), else from a Mac
+/// (scripts/pair.sh).
 /// It touches the screen and doesn't see it: the services' screenshots take most of a second each, and while
 /// they stream the screen as video iOS silences every app's microphone, as it does for iPhone Mirroring.
 /// The user shares the screen with the app instead (`ScreenFeed`).
@@ -13,7 +14,8 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         let errorDescription: String?
     }
 
-    /// The pairing file scripts/pair.sh copies in. It gives control of this phone: never log or share it.
+    /// The pairing file `PhonePairing` saves or scripts/pair.sh copies in. It gives control of this phone: never
+    /// log or share it.
     static let pairingFile = URL.documentsDirectory.appending(path: "direct-pairing.plist")
 
     static var ready: Bool { FileManager.default.fileExists(atPath: pairingFile.path) }
@@ -221,7 +223,8 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
                     c.resume()
                 } else {
                     Self.logger.error("Connect failed: \(String(cString: err), privacy: .public)")
-                    c.resume(throwing: Failure(errorDescription: "Couldn't reach this iPhone's control services. Run scripts/pair.sh from your Mac again."))
+                    let again = PhonePairing.available ? "Pair this iPhone again in Skydive options." : "Run scripts/pair.sh from your Mac again."
+                    c.resume(throwing: Failure(errorDescription: "Couldn't reach this iPhone's control services. \(again)"))
                 }
             }
         }
