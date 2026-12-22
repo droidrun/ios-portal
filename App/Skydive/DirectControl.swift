@@ -223,8 +223,6 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         } catch {
             throw Failure(errorDescription: "Couldn't load the developer disk image: \(error.localizedDescription).")
         }
-        // Stopped during the download: nothing would close a connection opened now.
-        try Task.checkCancellation()
         _ = try await connect(image: image.path)
     }
 
@@ -233,6 +231,8 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     private func connect(image: String?) async throws -> Bool {
         let port = await PairingPort.find()
         Self.logger.notice("Pairing service port: \(port.map(String.init) ?? "not found", privacy: .public)")
+        // Stopped during the search, or the download before it: nothing would close a connection opened now.
+        try Task.checkCancellation()
         return try await connect(port: port, image: image)
     }
 
