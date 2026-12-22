@@ -5,6 +5,8 @@ protocol ScreenControl: AnyObject, Sendable {
     /// Shown when it stops answering mid-session.
     var lostMessage: String { get }
     func info() async throws -> RunnerClient.Info
+    /// Gets ready for an `info` that connects while the phone has no network.
+    func prepareOffline() async throws
     /// One touch: down at the first point, through the rest, up at the last. Points are [x, y, seconds].
     func path(_ points: [[Double]]) async throws
     /// Whether a finger can stay down between calls. Without that a press is recorded and played back
@@ -28,6 +30,7 @@ protocol ScreenControl: AnyObject, Sendable {
 }
 
 extension ScreenControl {
+    func prepareOffline() async throws {}
     var holdsTouches: Bool { false }
     func touch(_ points: [[Double]], lift: Bool) async throws { throw RunnerClient.Failure.rejected("Not available here") }
     func pastes(_ text: String) -> Bool { false }

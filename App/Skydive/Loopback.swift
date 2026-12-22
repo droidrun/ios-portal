@@ -66,6 +66,11 @@ enum Loopback {
         throw Failure(errorDescription: "The on-phone VPN didn't come up")
     }
 
+    static func isUp() async -> Bool {
+        let managers = (try? await NETunnelProviderManager.loadAllFromPreferences()) ?? []
+        return managers.contains { $0.connection.status == .connected }
+    }
+
     static func stop() {
         lock.withLock {
             stops += 1

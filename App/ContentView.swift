@@ -80,6 +80,7 @@ struct SkydiveCard: View {
                     .accessibilityLabel(skydive.muted ? "Turn microphone on" : "Turn microphone off")
                 }
             }
+            if skydive.needsShortcut && !skydive.running { ShortcutPanel() }
             RunnerRow()
             #if !targetEnvironment(simulator)
             if !skydive.direct && PhonePairing.available {
@@ -107,7 +108,7 @@ struct SkydiveCard: View {
         if pairingActive { return "Finish pairing in Settings, or cancel it, before you talk." }
         if skydive.needsSharing { return "Tap Start Sharing so ChatGPT can see your screen." }
         switch skydive.phase {
-        case .connecting: return "Connecting…"
+        case .connecting: return skydive.step ?? "Connecting…"
         case .live: return skydive.muted ? "Microphone off" : "Listening · ChatGPT is using your phone"
         default: break
         }
@@ -161,6 +162,32 @@ struct RunnerRow: View {
         case .missing(let why): return why
         }
     }
+}
+
+/// How to add the shortcut that starts a session on cellular (`CellularStart`).
+struct ShortcutPanel: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Self.steps).font(.footnote).foregroundStyle(Theme.muted)
+            Button("Open Shortcuts") {
+                if let url = URL(string: "shortcuts://create-shortcut") { openURL(url) }
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Theme.foreground)
+        }
+    }
+
+    private static let steps = """
+    iOS lets Autopilot connect only while Cellular Data is off. A shortcut turns it off for a few seconds and back on. Add it once:
+    1. Tap Open Shortcuts, then Edit if the new shortcut asks for a description.
+    2. Search for Set Cellular Data, add it, and tap On so it says Off.
+    3. Search for Connect Autopilot and add it.
+    4. Add Set Cellular Data again and leave it On.
+    5. Tap the name at the top, then Rename, and type \(CellularStart.shortcut).
+    Then come back and tap Talk to ChatGPT. On Wi-Fi you don't need it.
+    """
 }
 
 #if !targetEnvironment(simulator)

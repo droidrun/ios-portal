@@ -25,6 +25,8 @@ final class SkydiveController: ObservableObject {
     /// How often a still screen is sent again.
     private static let stillEveryNs: Int64 = 450_000_000
     private static let sharingWaitMs: Int64 = 60_000
+    /// How long Cellular Data gets to come back once control has connected without it.
+    private static let backOnline: Duration = .seconds(30)
     /// The Start Sharing sheet takes a Home press for itself and is closed this long after it.
     private static let sheetCloseMs: Int64 = 1500
     /// Well under the shortest Auto-Lock setting, 30 seconds.
@@ -43,6 +45,10 @@ final class SkydiveController: ObservableObject {
     @Published private(set) var label: String?
     /// A session is waiting for the user to start sharing the screen.
     @Published private(set) var needsSharing = false
+    /// What a session that is connecting waits for, when it is more than the connection.
+    @Published private(set) var step: String?
+    /// Starting on cellular needs the shortcut, and the user is shown how to add it.
+    @Published private(set) var needsShortcut = false
     @Published var effort: String {
         didSet { UserDefaults.standard.set(effort, forKey: "effort") }
     }
@@ -183,28 +189,38 @@ final class SkydiveController: ObservableObject {
         if islandReplies { island.start() }
         label = nil
         muted = false
-        // In direct control the screen goes to ChatGPT as video, which iOS only gives an app while the
-        // user shares the screen with it.
-        if Control.direct {
-            guard feed.start({ [weak self] on in onMain { self?.sharingChanged(on) } }) else {
-                return finish("This build can't receive the screen", accessDenied: false)
-            }
-            video = true
-            needsSharing = true
-            ScreenBroadcast.ask()
-            timers.append(onMain(after: Self.sharingWaitMs) { [weak self] in
-                guard let self, self.needsSharing else { return }
-                self.finish("Start sharing the screen so ChatGPT can see it", accessDenied: false)
-            })
-        }
         attempt += 1
         let (mine, before) = (attempt, lastConnect)
         let task = Task {
+            var cellular = false
+            if Control.direct {
+                cellular = await PhoneNetwork.onlyCellular()
+                // On cellular the app is left for a shortcut first, and the sheet would be in its way.
+                if !cellular && mine == attempt { share() }
+            }
             await before?.value
-            await connect(mine)
+            await connect(mine, cellular: cellular)
         }
         connectTask = task
         lastConnect = task
+    }
+
+    /// Asks the user to share the screen: in direct control it goes to ChatGPT as video, which iOS only gives
+    /// an app that way. False when that ended the session.
+    @discardableResult
+    private func share() -> Bool {
+        guard feed.start({ [weak self] on in onMain { self?.sharingChanged(on) } }) else {
+            finish("This build can't receive the screen", accessDenied: false)
+            return false
+        }
+        video = true
+        needsSharing = true
+        ScreenBroadcast.ask()
+        timers.append(onMain(after: Self.sharingWaitMs) { [weak self] in
+            guard let self, self.needsSharing else { return }
+            self.finish("Start sharing the screen so ChatGPT can see it", accessDenied: false)
+        })
+        return true
     }
 
     /// Shows the Start Sharing sheet again, for a user who closed it.
@@ -263,9 +279,13 @@ final class SkydiveController: ObservableObject {
         if mine != attempt || Task.isCancelled { throw CancellationError() }
     }
 
-    private func connect(_ mine: Int) async {
+    private func connect(_ mine: Int, cellular: Bool) async {
         do {
             try still(mine)
+            if cellular && !needsShortcut && !CellularStart.shared.known {
+                needsShortcut = true
+                return finish("On cellular, starting takes a shortcut", accessDenied: false)
+            }
             let allowed = await AVAudioApplication.requestRecordPermission()
             try still(mine)
             guard allowed else { return finish("Skydive needs the microphone to hear you", accessDenied: false) }
@@ -276,13 +296,26 @@ final class SkydiveController: ObservableObject {
             control = client
             let info: RunnerClient.Info
             do {
-                info = try await client.info()
+                info = cellular ? try await connectOffCellular(client, mine) : try await client.info()
+            } catch let missing as CellularStart.NotRun {
+                if mine == attempt { needsShortcut = true }
+                throw missing
             } catch {
-                if mine == attempt { runner = .missing(error.localizedDescription) }
+                // On cellular a failure says nothing about the pairing, and the user can try again at once.
+                if mine == attempt && !cellular { runner = .missing(error.localizedDescription) }
                 throw error
             }
             try still(mine)
             runner = .ready
+            needsShortcut = false
+            if cellular {
+                guard share() else { return }
+                step = "Waiting for Cellular Data to come back on…"
+                let back = await PhoneNetwork.wait(for: [.cellular, .wifi], up: true, limit: Self.backOnline)
+                try still(mine)
+                guard back else { return finish("Cellular Data is still off. Turn it on in Control Center and try again.", accessDenied: false) }
+                step = nil
+            }
             var token = try await account.accessToken()
             try still(mine)
             let pictures = Pictures()
@@ -326,6 +359,22 @@ final class SkydiveController: ObservableObject {
         }
     }
 
+    /// Connects while the user's shortcut keeps Cellular Data off.
+    private func connectOffCellular(_ client: ScreenControl, _ mine: Int) async throws -> RunnerClient.Info {
+        // What iOS asks the user the first time comes up before the app is left for Shortcuts.
+        try await client.prepareOffline()
+        try still(mine)
+        logger.notice("On cellular: running the shortcut")
+        step = "Turning Cellular Data off for a moment…"
+        return try await CellularStart.shared.run {
+            try still(mine)
+            let off = await PhoneNetwork.wait(for: [.cellular], up: false, limit: .seconds(5))
+            logger.notice("Cellular Data \(off ? "off" : "still on", privacy: .public): connecting")
+            defer { if mine == attempt { step = nil } }
+            return try await client.info()
+        }
+    }
+
     private func finish(_ message: String?, accessDenied: Bool) {
         guard running else { return }
         attempt += 1
@@ -338,6 +387,7 @@ final class SkydiveController: ObservableObject {
         feed.stop()
         video = false
         needsSharing = false
+        step = nil
         atHome = false
         sent = nil
         timers.forEach { $0() }
