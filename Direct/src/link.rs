@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::{net::TcpStream, sync::Notify, time::Instant};
 
-/// Port of the RemotePairing service.
+/// The usual port of the RemotePairing service; iOS gives it the next free one.
 pub const RP_PORT: u16 = 49152;
 /// Name the pairing was made under.
 pub const RP_HOST: &str = "skydive";
@@ -56,9 +56,9 @@ pub struct Tunnel {
 }
 
 impl Tunnel {
-    pub async fn open(host: IpAddr, rp_path: &str) -> Result<Self, String> {
+    pub async fn open(host: IpAddr, port: u16, rp_path: &str) -> Result<Self, String> {
         let mut file = RpPairingFile::read_from_file(rp_path).await.map_err(|e| format!("pairing file: {e:?}"))?;
-        let stream = TcpStream::connect((host, RP_PORT)).await.map_err(|e| format!("pairing service: {e}"))?;
+        let stream = TcpStream::connect((host, port)).await.map_err(|e| format!("pairing service: {e}"))?;
         let mut pairing = RemotePairingClient::new(RpPairingSocket::new(stream), RP_HOST);
         pairing.connect(&mut file, async || String::new()).await.map_err(|e| format!("pair verify: {e:?}"))?;
         let port = pairing.create_tcp_listener().await.map_err(|e| format!("tunnel listener: {e:?}"))?;
@@ -103,10 +103,10 @@ pub struct Link {
 
 impl Link {
     /// `disk_image` is where the downloaded disk image is, loaded if the phone has none (`ddi::load`).
-    pub async fn open(host: IpAddr, rp_path: &str, disk_image: Option<&Path>) -> Result<Self, String> {
+    pub async fn open(host: IpAddr, port: u16, rp_path: &str, disk_image: Option<&Path>) -> Result<Self, String> {
         let late = |_| "timed out reaching the phone's services".to_string();
         let mut by = Instant::now() + OPEN_TIMEOUT;
-        let mut tunnel = tokio::time::timeout_at(by, Tunnel::open(host, rp_path)).await.map_err(late)??;
+        let mut tunnel = tokio::time::timeout_at(by, Tunnel::open(host, port, rp_path)).await.map_err(late)??;
         if !tunnel.handshake.services.contains_key(ddi::INPUT_SERVICE) {
             let dir = disk_image.ok_or("the developer disk image isn't loaded")?;
             tokio::time::timeout(ddi::LOAD_TIMEOUT, ddi::load(&mut tunnel, dir)).await.map_err(|_| "disk image: timed out")??;

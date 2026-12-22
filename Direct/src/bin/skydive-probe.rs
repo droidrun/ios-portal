@@ -7,7 +7,7 @@
 //!        | shot:<file.png> | shots:<count>
 //! Coordinates are 0-65535.
 
-use skydive_direct::link::Link;
+use skydive_direct::link::{Link, RP_PORT};
 use std::time::{Duration, Instant};
 
 #[tokio::main]
@@ -18,7 +18,7 @@ async fn main() {
         std::process::exit(2);
     }
     let started = Instant::now();
-    let mut link = match Link::open(args[1].parse().expect("ip"), &args[2], None).await {
+    let mut link = match Link::open(args[1].parse().expect("ip"), RP_PORT, &args[2], None).await {
         Ok(l) => l,
         Err(e) => {
             eprintln!("failed: {e}");

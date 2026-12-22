@@ -93,7 +93,7 @@ impl SdSession {
 }
 
 /// Serves requests in order over one link, and reopens the link when it drops.
-async fn serve(host: IpAddr, rp_path: String, disk_image: Option<PathBuf>, note: Note, mut rx: mpsc::UnboundedReceiver<Request>) {
+async fn serve(host: IpAddr, port: u16, rp_path: String, disk_image: Option<PathBuf>, note: Note, mut rx: mpsc::UnboundedReceiver<Request>) {
     let mut link: Option<Link> = None;
     let mut retry: Option<(Instant, Duration)> = None;
     loop {
@@ -108,7 +108,7 @@ async fn serve(host: IpAddr, rp_path: String, disk_image: Option<PathBuf>, note:
             }
             _ = async { match retry { Some((at, _)) => tokio::time::sleep_until(at).await, None => std::future::pending().await } } => {
                 let wait = retry.map_or(Duration::from_secs(1), |(_, w)| w);
-                match Link::open(host, &rp_path, disk_image.as_deref()).await {
+                match Link::open(host, port, &rp_path, disk_image.as_deref()).await {
                     Ok(l) => { note("reconnected"); link = Some(l); retry = None; }
                     Err(e) => { note(&format!("reconnect failed: {e}")); retry = Some((Instant::now() + wait, (wait * 2).min(RETRY_MAX))); }
                 }
@@ -124,7 +124,7 @@ async fn serve(host: IpAddr, rp_path: String, disk_image: Option<PathBuf>, note:
             link = None;
         }
         if link.is_none() {
-            match Link::open(host, &rp_path, disk_image.as_deref()).await {
+            match Link::open(host, port, &rp_path, disk_image.as_deref()).await {
                 Ok(l) => { link = Some(l); retry = None; }
                 Err(e) => {
                     let _ = reply.send(Err(e.into()));
@@ -185,6 +185,8 @@ unsafe fn report<T>(result: Result<T, Failed>, err: *mut c_char, err_len: usize)
 /// Starts a session for the services at `host`; nothing connects until the first call.
 /// Returns null on bad arguments.
 ///
+/// `port` is the pairing service's, or 0 for the usual one.
+///
 /// `disk_image` is the folder of the downloaded developer disk image, loaded when the phone has none; it may
 /// be null.
 ///
@@ -194,6 +196,7 @@ unsafe fn report<T>(result: Result<T, Failed>, err: *mut c_char, err_len: usize)
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sd_open(
     host: *const c_char,
+    port: u16,
     pairing_path: *const c_char,
     disk_image: *const c_char,
     ctx: *mut c_void,
@@ -203,6 +206,7 @@ pub unsafe extern "C" fn sd_open(
         return std::ptr::null_mut();
     };
     let Ok(host) = host.parse::<IpAddr>() else { return std::ptr::null_mut() };
+    let port = if port == 0 { link::RP_PORT } else { port };
     let Ok(rt) = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build() else {
         return std::ptr::null_mut();
     };
@@ -220,7 +224,7 @@ pub unsafe extern "C" fn sd_open(
     let disk_image = unsafe { cstr(disk_image) }.map(PathBuf::from);
     let Ok(worker) = std::thread::Builder::new()
         .name("skydive-direct".into())
-        .spawn(move || handle.block_on(serve(host, path, disk_image, note, rx)))
+        .spawn(move || handle.block_on(serve(host, port, path, disk_image, note, rx)))
     else {
         return std::ptr::null_mut();
     };

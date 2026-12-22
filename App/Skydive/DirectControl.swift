@@ -231,10 +231,16 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     /// Connects in a new session, which loads the disk image at `image` if the phone has none. False when the
     /// phone has none and `image` is nil.
     private func connect(image: String?) async throws -> Bool {
+        let port = await PairingPort.find()
+        Self.logger.notice("Pairing service port: \(port.map(String.init) ?? "not found", privacy: .public)")
+        return try await connect(port: port, image: image)
+    }
+
+    private func connect(port: UInt16?, image: String?) async throws -> Bool {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Bool, Error>) in
             work.async { [self] in
                 if let old = takeSession() { sd_close(old) }
-                session = sd_open(Loopback.address, Self.pairingFile.path, image, nil, { _, text in
+                session = sd_open(Loopback.address, port ?? 0, Self.pairingFile.path, image, nil, { _, text in
                     guard let text else { return }
                     DirectControl.logger.notice("\(String(cString: text), privacy: .public)")
                 })
