@@ -1111,7 +1111,7 @@
 			repositoryURL = "https://github.com/google-ai-edge/mediapipe";
 			requirement = {
 				kind = exactVersion;
-				version = 1.4.0;
+				version = 1.5.0;
 			};
 		};
 		86EB36AEDEF846A0E1D812D6 /* XCRemoteSwiftPackageReference "WebRTC" */ = {
