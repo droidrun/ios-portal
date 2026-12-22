@@ -26,6 +26,8 @@ int32_t sd_lift(SdSession *s, const SdPoint *points, size_t count, char *err, si
 int32_t sd_key(SdSession *s, uint16_t usage, bool down, char *err, size_t err_len);
 // Pressed and let go, `times` in a row.
 int32_t sd_button(SdSession *s, uint16_t page, uint16_t usage, uint32_t times, char *err, size_t err_len);
+/// Ends the connection now, from any thread: a call that waits fails at once. Close the session afterwards.
+void sd_cancel(const SdSession *s);
 void sd_close(SdSession *s);
 
 // Pairing on the phone itself, from iOS 27 (Direct/src/pair.rs).

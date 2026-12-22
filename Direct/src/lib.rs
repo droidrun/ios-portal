@@ -2,6 +2,7 @@
 //! RemotePairing file: touches, keys and buttons, over one connection kept for the session.
 
 pub mod ddi;
+pub mod files;
 pub mod link;
 pub mod pair;
 
@@ -11,7 +12,7 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::Instant;
 
 pub use link::RP_HOST;
@@ -64,6 +65,8 @@ pub struct SdSession {
     rt: tokio::runtime::Runtime,
     tx: Option<mpsc::UnboundedSender<Request>>,
     worker: Option<std::thread::JoinHandle<()>>,
+    /// Set to end the worker, and with it whatever it is waiting for.
+    stop: watch::Sender<bool>,
 }
 
 /// Pointer the app hands in for its callbacks; the app keeps it alive until `sd_close` returns.
@@ -218,17 +221,25 @@ pub unsafe extern "C" fn sd_open(
         }
     });
     let (tx, rx) = mpsc::unbounded_channel();
+    let (stop, mut stopped) = watch::channel(false);
     // idevice's service futures aren't Send, so the link lives on its own thread.
     let handle = rt.handle().clone();
     let path = path.to_string();
     let disk_image = unsafe { cstr(disk_image) }.map(PathBuf::from);
     let Ok(worker) = std::thread::Builder::new()
         .name("skydive-direct".into())
-        .spawn(move || handle.block_on(serve(host, port, path, disk_image, note, rx)))
+        .spawn(move || {
+            handle.block_on(async {
+                tokio::select! {
+                    _ = serve(host, port, path, disk_image, note, rx) => {}
+                    _ = stopped.wait_for(|s| *s) => {}
+                }
+            })
+        })
     else {
         return std::ptr::null_mut();
     };
-    Box::into_raw(Box::new(SdSession { rt, tx: Some(tx), worker: Some(worker) }))
+    Box::into_raw(Box::new(SdSession { rt, tx: Some(tx), worker: Some(worker), stop }))
 }
 
 /// Connects now. 0 on success, -1 with the reason in `err`.
@@ -327,7 +338,17 @@ pub unsafe extern "C" fn sd_copy(s: *mut SdSession, text: *const c_char, err: *m
     unsafe { report(s.call(Job::Copy(text.to_owned())), err, err_len) }
 }
 
-/// A control runner this app started, kept running by the connection held here.
+/// Ends the connection now: a call that waits, as for the disk image to load, fails, and so do later ones.
+///
+/// # Safety
+/// `s` comes from `sd_open` and isn't closed yet. May be called while another thread is in one of the calls above.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sd_cancel(s: *const SdSession) {
+    if let Some(s) = unsafe { s.as_ref() } {
+        s.stop.send_replace(true);
+    }
+}
+
 /// Closes the connection and frees the session. No callback runs after it returns.
 ///
 /// # Safety
@@ -339,8 +360,40 @@ pub unsafe extern "C" fn sd_close(s: *mut SdSession) {
     }
     let mut s = unsafe { Box::from_raw(s) };
     s.tx = None;
+    s.stop.send_replace(true);
     if let Some(worker) = s.worker.take() {
         let _ = worker.join();
     }
     s.rt.shutdown_timeout(Duration::from_secs(1));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use idevice::remote_pairing::RpPairingFile;
+
+    #[test]
+    fn a_cancel_ends_a_connect_that_waits() {
+        // Takes the connection and never answers.
+        let phone = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let path = std::env::temp_dir().join(format!("sd-cancel-{}.plist", std::process::id()));
+        std::fs::write(&path, RpPairingFile::generate("test").to_bytes()).unwrap();
+        let file = CString::new(path.to_str().unwrap()).unwrap();
+        let port = phone.local_addr().unwrap().port();
+        let s = unsafe { sd_open(c"127.0.0.1".as_ptr(), port, file.as_ptr(), std::ptr::null(), std::ptr::null_mut(), None) };
+        let shared = s as usize;
+        let connect = std::thread::spawn(move || {
+            let mut err = [0; 64];
+            let code = unsafe { sd_connect(shared as *mut SdSession, err.as_mut_ptr(), err.len()) };
+            (code, unsafe { CStr::from_ptr(err.as_ptr()) }.to_str().unwrap().to_owned())
+        });
+        let _link = phone.accept().unwrap();
+        assert!(!connect.is_finished());
+        let at = std::time::Instant::now();
+        unsafe { sd_cancel(s) };
+        assert_eq!(connect.join().unwrap(), (-1, "closed".to_owned()));
+        unsafe { sd_close(s) };
+        assert!(at.elapsed() < Duration::from_secs(5));
+        std::fs::remove_file(path).unwrap();
+    }
 }
