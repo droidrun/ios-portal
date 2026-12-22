@@ -215,7 +215,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     private func open() async throws {
         if opened { return }
         try await Loopback.start()
-        // The disk image is downloaded only once the phone turns out to have none loaded, as after a restart.
+        // The disk image is downloaded only once the phone turns out to have none loaded.
         if try await connect(image: DiskImage.downloaded?.path) { return }
         let image: URL
         do {

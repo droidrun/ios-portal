@@ -2,10 +2,9 @@
 import CryptoKit
 import Foundation
 
-/// The developer disk image, which holds the services the phone is controlled through. iOS drops it on every
-/// restart, so the app downloads it once and the control library loads it when it's missing
-/// (Direct/src/ddi.rs). The files are a copy of Xcode's image that other tools use too, fixed to one version
-/// and checked by hash.
+/// The developer disk image, which holds the services the phone is controlled through. The app downloads it
+/// once and the control library loads it when it's missing (Direct/src/ddi.rs). The files are a copy of
+/// Xcode's image that other tools use too, fixed to one version and checked by hash.
 enum DiskImage {
     struct Failure: LocalizedError {
         let errorDescription: String?

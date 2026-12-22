@@ -1,5 +1,5 @@
 //! Loads the developer disk image, which holds the services the phone is controlled through. Xcode loads it
-//! when the phone is plugged in, and iOS drops it on every restart, so the app loads it itself when missing.
+//! when the phone is plugged in. The app loads it itself when it's missing.
 //! The app downloads the files (DiskImage.swift); Apple signs each load for this phone.
 
 use crate::link::Tunnel;

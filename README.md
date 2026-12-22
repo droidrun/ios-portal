@@ -57,9 +57,9 @@ From iOS 27 the app can pair by itself, with no Mac: tap **Pair this iPhone** (o
 in the options), then in Settings > Privacy & Security > Developer Mode tap **Pair with Autopilot** and type
 the code from the notification.
 
-The services come with the developer disk image, which iOS removes on every restart. The app then downloads
-it (about 20 MB, once) and loads it, so the first session after a restart needs the internet and can take up
-to a minute to connect.
+The services come with the developer disk image, which a phone that was never used with Xcode doesn't have.
+When it's missing, the app downloads it (about 20 MB, once) and loads it, so that session needs the internet
+and can take up to a minute to connect. iOS 27.2 keeps the image after a restart.
 
 This has run on iOS 27.2 only. On iOS 18 to 26 the app takes the same route and loads those versions' kind of
 disk image, and neither has been tried on a phone. From a Mac those versions take the same touches and keys
