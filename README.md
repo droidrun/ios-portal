@@ -92,6 +92,12 @@ over the app in front. Turn it off with **Show replies in the Dynamic Island** i
 Screen only says that a session is running. The first time, iOS asks there whether to allow Live Activities
 from Autopilot: allow it to keep the replies in the island.
 
+Turn on **Let ChatGPT draw** in the options and ChatGPT can circle, underline and write notes. iOS lets no app
+draw over another, so the drawing appears on a picture of your screen, in a Picture in Picture window over the
+app in front. iOS opens that window only as a session leaves the app, so it is there for the whole session,
+even before ChatGPT draws. It closes when you come back or the session ends. ChatGPT sees the window too, so it
+can cover something ChatGPT needs: drag it out of the way, or off the side to hide it.
+
 ## How it controls the phone
 
 iOS has developer services that send touches and keys. Xcode uses them from a Mac; Autopilot uses them
@@ -167,8 +173,8 @@ away, as you would. Locking the phone isn't offered: it would end the session.
 ## Limits
 
 - There is no App Store build: the app is built from a Mac, and on iOS 18 to 26 also paired from one.
-- No drawing on screen: iOS can't draw over other apps, so the session doesn't offer it to ChatGPT, and
-  refuses the lines and boxes it sends anyway. Text it places on screen is read aloud instead.
+- iOS can't draw over other apps, so ChatGPT draws in a floating window, and only with **Let ChatGPT draw** on.
+  Otherwise the lines and boxes it sends are refused, and text it places on screen is read aloud.
 - The phone stays awake while a session runs. If you lock it yourself, ChatGPT sees a black screen until
   you unlock it.
 - Saying "stop talking" doesn't stop a reply that is being read: ChatGPT doesn't know its text is spoken.

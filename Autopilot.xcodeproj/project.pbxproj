@@ -37,6 +37,7 @@
 		6D1B465BDDC3BDF614254573 /* ReplyLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB2D8AC06110C4C14DD56621 /* ReplyLanguage.swift */; };
 		6E6070D41A052C84C6F546C5 /* ReplyAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 683F973855FC212D6BBBAF3D /* ReplyAttributes.swift */; };
 		756FAF9445292B5197CD8C29 /* ReplyIslandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60378DFC5C0EDED2A9B86331 /* ReplyIslandTests.swift */; };
+		4CB41DA5741913D987BC3CA3 /* DrawingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF705D08DF7B2E8F12EC968 /* DrawingTests.swift */; };
 		79F5381D706270F3D903E396 /* HidKeysTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50B874232C40A8267722E926 /* HidKeysTests.swift */; };
 		7C040EC3B1A4D28E604DA706 /* ScreenFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6590A8825092D3BA594899E0 /* ScreenFrames.swift */; };
 		7FAA97FAEF7AEC289CE0F3B8 /* AutopilotIsland.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 054CA10F4ECE5842D3D2C3C0 /* AutopilotIsland.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -52,6 +53,8 @@
 		A260E08A804B40DE3F196A2A /* KeyChord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51763BC354704346F5E5837A /* KeyChord.swift */; };
 		AB319F2CCDF3AEF50E17ED50 /* HidKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B0EEB288AC224C7A0ABA9BC /* HidKeys.swift */; };
 		B42434042FBF59061EE340AE /* ReplyIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = B952EDBB14DD8339956E3AAA /* ReplyIsland.swift */; };
+		7EEA431DB543AEB0ACC3D7BE /* Drawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4002847470B2B346D58A43A5 /* Drawing.swift */; };
+		67C86A8788F25EDAD44A00CA /* DrawingWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DE2979FB3182C491F91948E /* DrawingWindow.swift */; };
 		BC931EF42F7CC524B727F4DD /* ReplyAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 683F973855FC212D6BBBAF3D /* ReplyAttributes.swift */; };
 		BCC952BDD6F8D8A60388A5D6 /* SkydivePeer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5956576C0F28C8B94182A9B2 /* SkydivePeer.swift */; };
 		BCEC55B65FA1E84605C1ECAD /* SignalingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6C2904E19E3ED1E69C02D4 /* SignalingTests.swift */; };
@@ -161,6 +164,7 @@
 		5B0EEB288AC224C7A0ABA9BC /* HidKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HidKeys.swift; sourceTree = "<group>"; };
 		5C8DCDE58DB7CDE32C33479E /* Clock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Clock.swift; sourceTree = "<group>"; };
 		60378DFC5C0EDED2A9B86331 /* ReplyIslandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyIslandTests.swift; sourceTree = "<group>"; };
+		CAF705D08DF7B2E8F12EC968 /* DrawingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrawingTests.swift; sourceTree = "<group>"; };
 		6590A8825092D3BA594899E0 /* ScreenFrames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenFrames.swift; sourceTree = "<group>"; };
 		683F973855FC212D6BBBAF3D /* ReplyAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyAttributes.swift; sourceTree = "<group>"; };
 		699F0FE9FF781ABA49165C0C /* ScreenFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenFeed.swift; sourceTree = "<group>"; };
@@ -182,6 +186,8 @@
 		B6CFF359B7EEFD213B086B12 /* Signaling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Signaling.swift; sourceTree = "<group>"; };
 		B72FA84A4B4596AA9BDA7242 /* SampleHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleHandler.swift; sourceTree = "<group>"; };
 		B952EDBB14DD8339956E3AAA /* ReplyIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyIsland.swift; sourceTree = "<group>"; };
+		4002847470B2B346D58A43A5 /* Drawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Drawing.swift; sourceTree = "<group>"; };
+		2DE2979FB3182C491F91948E /* DrawingWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrawingWindow.swift; sourceTree = "<group>"; };
 		BA1D8D46DCB36C45D9C1EF50 /* ChatGptAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGptAccount.swift; sourceTree = "<group>"; };
 		BB2D8AC06110C4C14DD56621 /* ReplyLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyLanguage.swift; sourceTree = "<group>"; };
 		C058EB6FF0EE7DF1D6871E7C /* LoopbackHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopbackHTTP.swift; sourceTree = "<group>"; };
@@ -232,6 +238,8 @@
 				1BCBF1742A53A5D7B56E800A /* PhononModel.swift */,
 				B4D2713090AB8E2CAB6F8080 /* Pictures.swift */,
 				B952EDBB14DD8339956E3AAA /* ReplyIsland.swift */,
+				4002847470B2B346D58A43A5 /* Drawing.swift */,
+				2DE2979FB3182C491F91948E /* DrawingWindow.swift */,
 				BB2D8AC06110C4C14DD56621 /* ReplyLanguage.swift */,
 				579640F679D30CB5E69134CA /* RunnerClient.swift */,
 				276811026ECDD3AB4193CFFE /* RunnerHands.swift */,
@@ -334,6 +342,7 @@
 				8D36CEC220E2816A8C0D64B8 /* MobilerunMarkTests.swift */,
 				54F3D7CD967A52F1F685A3F5 /* PicturesTests.swift */,
 				60378DFC5C0EDED2A9B86331 /* ReplyIslandTests.swift */,
+				CAF705D08DF7B2E8F12EC968 /* DrawingTests.swift */,
 				DA54280D75A4BACB9BB4361D /* ReplyLanguageTests.swift */,
 				C178EFBB2E903BC058B07875 /* RunnerHandsTests.swift */,
 				543F0BDE5A721DB174A7ECA7 /* ScreenFeedTests.swift */,
@@ -594,6 +603,7 @@
 				1770BB0F6E3DCF262C430BD1 /* MobilerunMarkTests.swift in Sources */,
 				DD03CEAE63DA40690E362844 /* PicturesTests.swift in Sources */,
 				756FAF9445292B5197CD8C29 /* ReplyIslandTests.swift in Sources */,
+				4CB41DA5741913D987BC3CA3 /* DrawingTests.swift in Sources */,
 				BE3740DDDFA5AC441350FAD4 /* ReplyLanguageTests.swift in Sources */,
 				F268C366C4CCDC488588E193 /* RunnerHandsTests.swift in Sources */,
 				8CB36E1E63497FDAE1140D4B /* ScreenFeedTests.swift in Sources */,
@@ -627,6 +637,8 @@
 				011BCEC93DEA0BD6780C9797 /* AutopilotApp.swift in Sources */,
 				BC931EF42F7CC524B727F4DD /* ReplyAttributes.swift in Sources */,
 				B42434042FBF59061EE340AE /* ReplyIsland.swift in Sources */,
+				7EEA431DB543AEB0ACC3D7BE /* Drawing.swift in Sources */,
+				67C86A8788F25EDAD44A00CA /* DrawingWindow.swift in Sources */,
 				6D1B465BDDC3BDF614254573 /* ReplyLanguage.swift in Sources */,
 				509E6F5B9B7F7DB73BFD3E14 /* RunnerClient.swift in Sources */,
 				DAD20476B093DCB5E522FF7B /* RunnerHands.swift in Sources */,

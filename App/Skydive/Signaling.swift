@@ -16,8 +16,8 @@ enum Signaling {
         var errorDescription: String? { message }
     }
 
-    /// iOS can't draw over other apps, so the session offers no drawing.
-    static func body(offerSdp: String, effort: String) -> JSON {
+    /// ChatGPT is offered drawing only where the user lets it draw (`DrawingWindow`).
+    static func body(offerSdp: String, effort: String, draws: Bool) -> JSON {
         [
             "session": [
                 "type": "skydive",
@@ -27,7 +27,7 @@ enum Signaling {
                     "command_extensions": ["hangup"],
                     "timing": ["sleep_mode": "relative", "client_monotonic": true, "client_action_freshness": true],
                     "keyboard": ["keys": [Any](), "symbolic_hotkeys": [Any]()],
-                    "drawing": ["supported": [Any]()],
+                    "drawing": ["supported": draws ? ["ink"] : []],
                     "previews": [Any](),
                 ] as JSON,
                 "input": [Any](),
@@ -36,13 +36,13 @@ enum Signaling {
         ]
     }
 
-    static func open(accessToken: String, offerSdp: String, effort: String, userAgent: String) async throws -> Answer {
+    static func open(accessToken: String, offerSdp: String, effort: String, draws: Bool, userAgent: String) async throws -> Answer {
         var request = URLRequest(url: url, timeoutInterval: 15)
         request.httpMethod = "POST"
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data(Json.string(body(offerSdp: offerSdp, effort: effort)).utf8)
+        request.httpBody = Data(Json.string(body(offerSdp: offerSdp, effort: effort, draws: draws)).utf8)
         let data: Data
         let response: URLResponse
         do {

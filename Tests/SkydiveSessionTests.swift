@@ -41,13 +41,16 @@ private final class Rig: SkydiveDevice, SkydiveLink {
     private var ids = 0
     private var batch = 0
     private let voice: Bool
-    private(set) lazy var session = SkydiveSession(voice: voice, sessionId: "sess", pictures: pictures, device: self, link: self) { [unowned self] in
+    private(set) lazy var session = SkydiveSession(voice: voice, sessionId: "sess", pictures: pictures, device: self, link: self, drawing: drawing) { [unowned self] in
         defer { ids += 1 }
         return "e\(ids)"
     }
 
-    init(voice: Bool = true) {
+    let drawing: Drawing?
+
+    init(voice: Bool = true, drawing: Drawing? = nil) {
         self.voice = voice
+        self.drawing = drawing
     }
 
     // MARK: Device
@@ -772,6 +775,50 @@ final class SkydiveSessionTests: XCTestCase {
                   (10, #"{"type":"computer.label","text":"The dock has four apps","style":{"color":"black"}}"#))
         XCTAssertEqual(rig.results(), ["failed", "failed", "succeeded"])
         XCTAssertEqual(rig.replies, ["The dock has four apps"])
+    }
+
+    func testInkIsDrawnWhereItWasPlannedAndItsWordsAreReadAloud() throws {
+        let drawing = Drawing()
+        let rig = Rig(drawing: drawing)
+        rig.start()
+        rig.picture(10)
+        let note = #"{"type":"computer.ink","tool":"text1","points":["40,470"],"text":"391","color":"white","size":28}"#
+        rig.ready((10, #"{"type":"computer.ink","tool":"bg","gesture":"on","points":[]}"#), (10, note),
+                  (10, #"{"type":"computer.ink","tool":"bg","gesture":"off","points":[]}"#), (10, note),
+                  (10, #"{"type":"computer.ink","tool":"pen","points":["1,1","2,2","3,3"]}"#),
+                  (10, #"{"type":"computer.ink","tool":"sparkles","points":["1,1"]}"#),
+                  (10, #"{"type":"computer.ink","tool":"pen","points":["1,1","here"]}"#))
+        XCTAssertEqual(rig.results(), ["succeeded", "succeeded", "succeeded", "succeeded", "succeeded", "failed", "failed"])
+        XCTAssertEqual(rig.replies.first, "391")
+        XCTAssertTrue(rig.actions.isEmpty)
+        XCTAssertEqual(drawing.marks.count, 2)
+        guard case .text("391", let at, _, let size, true) = drawing.marks[0] else { return XCTFail("\(drawing.marks)") }
+        let picture = try XCTUnwrap(rig.pictures.find(10))
+        let scale = CGFloat(rig.width) / CGFloat(picture.width)
+        XCTAssertEqual(at.x, 40.5 * scale, accuracy: 0.1)
+        XCTAssertEqual(size, 28 * scale, accuracy: 0.1)
+    }
+
+    func testACardIsDrawnWithItsWordsAndCleared() {
+        let drawing = Drawing()
+        let rig = Rig(drawing: drawing)
+        rig.start()
+        rig.picture(10)
+        let label = #"{"type":"computer.label","text":"Three apps","at":[30,100],"style":{"color":"black"}}"#
+        // Words with no drawing are only a reply.
+        rig.ready((10, label))
+        XCTAssertTrue(drawing.marks.isEmpty)
+        rig.ready((10, ##"{"type":"computer.fill","from":[20,90],"to":[520,420],"style":{"fill":"#ffffffee"}}"##),
+                  (10, #"{"type":"computer.rect","from":[520,420],"to":[20,90]}"#),
+                  (10, #"{"type":"computer.line","from":[20,200],"to":[520,200],"style":{"color":"red","width":2}}"#), (10, label))
+        rig.advance(SkydiveSession.resultsGapMs + 1)
+        XCTAssertEqual(rig.results(), Array(repeating: "succeeded", count: 5))
+        XCTAssertEqual(drawing.marks.count, 4)
+        guard case .box(let card, .some, nil, _) = drawing.marks[0], case .box(let frame, nil, .some, _) = drawing.marks[1],
+              case .text("Three apps", _, _, _, false) = drawing.marks[3] else { return XCTFail("\(drawing.marks)") }
+        XCTAssertEqual(card, frame)
+        rig.ready((10, #"{"type":"computer.clear"}"#))
+        XCTAssertTrue(drawing.marks.isEmpty)
     }
 
     func testClearingDrawingsSucceedsWithNothingDrawn() {

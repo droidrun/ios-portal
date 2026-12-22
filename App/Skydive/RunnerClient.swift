@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Talks to the XCTest runner, which sees the screen and touches it for the app on a Simulator.
@@ -14,6 +15,14 @@ final class RunnerClient: Sendable {
         let height: Int
         let stride: Int
         let captureNs: Int64
+
+        var image: CGImage? {
+            guard let data = CGDataProvider(data: pixels as CFData) else { return nil }
+            let layout = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+            return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: stride,
+                           space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: layout, provider: data, decode: nil,
+                           shouldInterpolate: true, intent: .defaultIntent)
+        }
     }
 
     enum Failure: LocalizedError {

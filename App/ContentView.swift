@@ -22,7 +22,10 @@ struct ContentView: View {
         }
         .background(Theme.background.ignoresSafeArea())
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await skydive.checkRunner() } }
+            if phase == .active {
+                skydive.cameToFront()
+                Task { await skydive.checkRunner() }
+            }
         }
     }
 }
@@ -90,6 +93,7 @@ struct SkydiveCard: View {
         .padding(16)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.border))
+        .background(DrawingWindowSource())
         .background(BroadcastPickerHost().frame(width: 1, height: 1).opacity(0.02).allowsHitTesting(false))
         .sheet(isPresented: $showingOptions) { OptionsSheet() }
     }
@@ -241,6 +245,13 @@ struct OptionsSheet: View {
                         Toggle("Show replies in the Dynamic Island", isOn: $skydive.islandReplies)
                     } footer: {
                         Text("Each reply opens the Dynamic Island for a few seconds. The first time, iOS asks on the Lock Screen whether to allow Live Activities from Autopilot: this is what it is for.")
+                    }
+                }
+                if DrawingWindow.available {
+                    Section {
+                        Toggle("Let ChatGPT draw", isOn: $skydive.drawings).disabled(skydive.running)
+                    } footer: {
+                        Text("An iPhone app can't draw over other apps, so ChatGPT draws on a picture of your screen in a floating window. iOS opens it when you leave Autopilot, and it stays until the session ends. ChatGPT sees it too.")
                     }
                 }
                 #if !targetEnvironment(simulator)

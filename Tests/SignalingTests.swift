@@ -3,7 +3,7 @@ import XCTest
 
 final class SignalingTests: XCTestCase {
     func testBodyDescribesTheSession() {
-        let body = Json.parse(Json.string(Signaling.body(offerSdp: "v=0\r\nsdp", effort: "medium")))!
+        let body = Json.parse(Json.string(Signaling.body(offerSdp: "v=0\r\nsdp", effort: "medium", draws: false)))!
         let session = body.obj("session")!
         let computer = session.obj("computer")!
         XCTAssertEqual(session.str("type"), "skydive")
@@ -11,6 +11,8 @@ final class SignalingTests: XCTestCase {
         XCTAssertEqual(computer.str("reasoning_effort"), "medium")
         XCTAssertEqual(computer.arr("command_extensions") as? [String], ["hangup"])
         XCTAssertEqual((computer.obj("drawing")?.arr("supported"))?.count, 0)
+        let drawing = Signaling.body(offerSdp: "v=0", effort: "low", draws: true).obj("session")?.obj("computer")?.obj("drawing")
+        XCTAssertEqual(drawing?["supported"] as? [String], ["ink"])
         XCTAssertEqual(computer.obj("timing")?["client_action_freshness"] as? Bool, true)
         XCTAssertEqual(body.obj("transport")?.num("dcid"), 0)
         XCTAssertEqual(body.obj("transport")?.str("sdp"), "v=0\r\nsdp")
