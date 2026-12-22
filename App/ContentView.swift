@@ -29,6 +29,9 @@ struct ContentView: View {
 
 struct SkydiveCard: View {
     @EnvironmentObject private var skydive: SkydiveController
+    #if !targetEnvironment(simulator)
+    @EnvironmentObject private var pairing: PhonePairing
+    #endif
     @State private var showingOptions = false
 
     var body: some View {
@@ -66,7 +69,7 @@ struct SkydiveCard: View {
                 }
                 .foregroundStyle(skydive.running ? Theme.destructiveForeground : Theme.primaryForeground)
                 .background(skydive.running ? Theme.destructive : Theme.primary, in: RoundedRectangle(cornerRadius: 10))
-                .disabled(!skydive.running && !skydive.signingIn && skydive.signedIn && skydive.runner != .ready)
+                .disabled(!skydive.running && (pairingActive || !skydive.signingIn && skydive.signedIn && skydive.runner != .ready))
                 if skydive.running {
                     Button(action: skydive.toggleMic) {
                         Image(systemName: skydive.muted ? "mic.slash.fill" : "mic.fill")
@@ -91,8 +94,17 @@ struct SkydiveCard: View {
         .sheet(isPresented: $showingOptions) { OptionsSheet() }
     }
 
+    /// Pairing keeps the audio session for itself until it ends, so no session starts meanwhile.
+    private var pairingActive: Bool {
+        #if !targetEnvironment(simulator)
+        if case .waiting = pairing.state { return true }
+        #endif
+        return false
+    }
+
     private var status: String {
         if skydive.signingIn { return "Finish signing in in your browser…" }
+        if pairingActive { return "Finish pairing in Settings, or cancel it, before you talk." }
         if skydive.needsSharing { return "Tap Start Sharing so ChatGPT can see your screen." }
         switch skydive.phase {
         case .connecting: return "Connecting…"

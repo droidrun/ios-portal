@@ -56,6 +56,14 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         if let session { sd_close(session) }
     }
 
+    /// The session, now owned by the caller, which must close it.
+    private func takeSession() -> OpaquePointer? {
+        lock.withLock {
+            defer { held = nil }
+            return held
+        }
+    }
+
     func info() async throws -> RunnerClient.Info {
         try await open()
         return RunnerClient.Info(width: points.width, height: points.height)
@@ -165,8 +173,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
 
     func close() {
         interrupted()
-        let session = session
-        self.session = nil
+        let session = takeSession()
         Loopback.stop()
         work.async { [self] in
             guard let session else { return }
@@ -224,7 +231,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     private func connect(image: String?) async throws -> Bool {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Bool, Error>) in
             work.async { [self] in
-                if let old = session { sd_close(old) }
+                if let old = takeSession() { sd_close(old) }
                 session = sd_open(Loopback.address, Self.pairingFile.path, image, nil, { _, text in
                     guard let text else { return }
                     DirectControl.logger.notice("\(String(cString: text), privacy: .public)")
