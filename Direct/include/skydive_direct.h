@@ -8,7 +8,9 @@ typedef struct SdSession SdSession;
 typedef struct { uint16_t x; uint16_t y; uint32_t at_ms; } SdPoint;
 typedef void (*SdNoteCallback)(void *ctx, const char *text);
 
-SdSession *sd_open(const char *host, const char *pairing_path, void *ctx, SdNoteCallback on_note);
+/// `disk_image`: folder of the downloaded developer disk image, loaded when the phone has none, or NULL.
+SdSession *sd_open(const char *host, const char *pairing_path, const char *disk_image, void *ctx,
+                   SdNoteCallback on_note);
 // The calls below return 0, or put the reason in `err` and return -1, or -2 when part of the request may
 // have reached the phone, as after a timeout: sending it again could do that part twice.
 int32_t sd_connect(SdSession *s, char *err, size_t err_len);

@@ -207,11 +207,15 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
 
     private func open() async throws {
         if opened { return }
+        // Only needed when the phone has no disk image loaded: until then a failed download doesn't matter.
+        var image: String?
+        var imageProblem: String?
+        do { image = try await DiskImage.prepare().path } catch { imageProblem = error.localizedDescription }
         try await Loopback.start()
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
             work.async { [self] in
                 if session == nil {
-                    session = sd_open(Loopback.address, Self.pairingFile.path, nil, { _, text in
+                    session = sd_open(Loopback.address, Self.pairingFile.path, image, nil, { _, text in
                         guard let text else { return }
                         DirectControl.logger.notice("\(String(cString: text), privacy: .public)")
                     })
@@ -222,7 +226,12 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
                     opened = true
                     c.resume()
                 } else {
-                    Self.logger.error("Connect failed: \(String(cString: err), privacy: .public)")
+                    let why = String(cString: err)
+                    Self.logger.error("Connect failed: \(why, privacy: .public)")
+                    if why.contains("disk image") || why.hasPrefix("image mounter") {
+                        let detail = imageProblem ?? "check the internet connection and try again"
+                        return c.resume(throwing: Failure(errorDescription: "Couldn't load the developer disk image: \(detail)."))
+                    }
                     let again = PhonePairing.available ? "Pair this iPhone again in Skydive options." : "Run scripts/pair.sh from your Mac again."
                     c.resume(throwing: Failure(errorDescription: "Couldn't reach this iPhone's control services. \(again)"))
                 }

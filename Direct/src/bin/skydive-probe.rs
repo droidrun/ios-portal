@@ -18,7 +18,7 @@ async fn main() {
         std::process::exit(2);
     }
     let started = Instant::now();
-    let mut link = match Link::open(args[1].parse().expect("ip"), &args[2]).await {
+    let mut link = match Link::open(args[1].parse().expect("ip"), &args[2], None).await {
         Ok(l) => l,
         Err(e) => {
             eprintln!("failed: {e}");

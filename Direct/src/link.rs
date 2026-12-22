@@ -14,6 +14,7 @@ use idevice::{
     tcp::{adapter::Adapter, handle::AdapterHandle},
 };
 use std::net::IpAddr;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -48,6 +49,7 @@ pub struct Tunnel {
     _pairing: RemotePairingClient<RpPairingSocket<TcpStream>>,
     pub adapter: AdapterHandle,
     pub handshake: RsdHandshake,
+    rsd_port: u16,
 }
 
 impl Tunnel {
@@ -69,7 +71,14 @@ impl Tunnel {
         let mut adapter = adapter.to_async_handle();
         let stream = adapter.connect(rsd_port).await.map_err(|e| format!("rsd: {e:?}"))?;
         let handshake = RsdHandshake::new(stream).await.map_err(|e| format!("rsd handshake: {e:?}"))?;
-        Ok(Self { _pairing: pairing, adapter, handshake })
+        Ok(Self { _pairing: pairing, adapter, handshake, rsd_port })
+    }
+
+    /// Asks the phone again what it offers, as after the disk image loads.
+    pub async fn rediscover(&mut self) -> Result<(), String> {
+        let stream = self.adapter.connect(self.rsd_port).await.map_err(|e| format!("rsd: {e:?}"))?;
+        self.handshake = RsdHandshake::new(stream).await.map_err(|e| format!("rsd handshake: {e:?}"))?;
+        Ok(())
     }
 }
 
@@ -90,8 +99,13 @@ pub struct Link {
 }
 
 impl Link {
-    pub async fn open(host: IpAddr, rp_path: &str) -> Result<Self, String> {
+    /// `disk_image` is where the downloaded disk image is, loaded if the phone has none (`ddi::load`).
+    pub async fn open(host: IpAddr, rp_path: &str, disk_image: Option<&Path>) -> Result<Self, String> {
         let mut tunnel = Tunnel::open(host, rp_path).await?;
+        if !tunnel.handshake.services.contains_key(crate::ddi::INPUT_SERVICE) {
+            let dir = disk_image.ok_or("the developer disk image isn't loaded")?;
+            crate::ddi::load(&mut tunnel, dir).await?;
+        }
         let (adapter, handshake) = (&mut tunnel.adapter, &mut tunnel.handshake);
         let input = IndigoHidClient::connect_rsd(adapter, handshake)
             .await

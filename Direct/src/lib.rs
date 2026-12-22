@@ -1,12 +1,14 @@
 //! Controls this iPhone through its own developer services, reached through a loopback VPN with a
 //! RemotePairing file: touches, keys and buttons, over one connection kept for the session.
 
+pub mod ddi;
 pub mod link;
 pub mod pair;
 
 use link::Link;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::net::IpAddr;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -14,7 +16,8 @@ use tokio::time::Instant;
 
 pub use link::RP_HOST;
 
-const OPEN_TIMEOUT: Duration = Duration::from_secs(20);
+/// Long enough to load the disk image, which takes Apple's signature and an upload of about 20 MB.
+const OPEN_TIMEOUT: Duration = Duration::from_secs(60);
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 const RETRY_MAX: Duration = Duration::from_secs(10);
 
@@ -90,7 +93,7 @@ impl SdSession {
 }
 
 /// Serves requests in order over one link, and reopens the link when it drops.
-async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::UnboundedReceiver<Request>) {
+async fn serve(host: IpAddr, rp_path: String, disk_image: Option<PathBuf>, note: Note, mut rx: mpsc::UnboundedReceiver<Request>) {
     let mut link: Option<Link> = None;
     let mut retry: Option<(Instant, Duration)> = None;
     loop {
@@ -105,7 +108,7 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
             }
             _ = async { match retry { Some((at, _)) => tokio::time::sleep_until(at).await, None => std::future::pending().await } } => {
                 let wait = retry.map_or(Duration::from_secs(1), |(_, w)| w);
-                match open(host, &rp_path).await {
+                match open(host, &rp_path, disk_image.as_deref()).await {
                     Ok(l) => { note("reconnected"); link = Some(l); retry = None; }
                     Err(e) => { note(&format!("reconnect failed: {e}")); retry = Some((Instant::now() + wait, (wait * 2).min(RETRY_MAX))); }
                 }
@@ -121,7 +124,7 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
             link = None;
         }
         if link.is_none() {
-            match open(host, &rp_path).await {
+            match open(host, &rp_path, disk_image.as_deref()).await {
                 Ok(l) => { link = Some(l); retry = None; }
                 Err(e) => {
                     let _ = reply.send(Err(e.into()));
@@ -157,8 +160,8 @@ async fn serve(host: IpAddr, rp_path: String, note: Note, mut rx: mpsc::Unbounde
     }
 }
 
-async fn open(host: IpAddr, rp_path: &str) -> Result<Link, String> {
-    tokio::time::timeout(OPEN_TIMEOUT, Link::open(host, rp_path))
+async fn open(host: IpAddr, rp_path: &str, disk_image: Option<&Path>) -> Result<Link, String> {
+    tokio::time::timeout(OPEN_TIMEOUT, Link::open(host, rp_path, disk_image))
         .await
         .unwrap_or_else(|_| Err("timed out reaching the phone's services".into()))
 }
@@ -187,13 +190,17 @@ unsafe fn report<T>(result: Result<T, Failed>, err: *mut c_char, err_len: usize)
 /// Starts a session for the services at `host`; nothing connects until the first call.
 /// Returns null on bad arguments.
 ///
+/// `disk_image` is the folder of the downloaded developer disk image, loaded when the phone has none; it may
+/// be null.
+///
 /// # Safety
-/// `host` and `pairing_path` are NUL-terminated. `ctx` stays valid until `sd_close` returns; the callback
-/// is called on a background thread.
+/// `host` and `pairing_path` are NUL-terminated, and `disk_image` too unless null. `ctx` stays valid until
+/// `sd_close` returns; the callback is called on a background thread.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sd_open(
     host: *const c_char,
     pairing_path: *const c_char,
+    disk_image: *const c_char,
     ctx: *mut c_void,
     on_note: Option<NoteCallback>,
 ) -> *mut SdSession {
@@ -215,9 +222,10 @@ pub unsafe extern "C" fn sd_open(
     // idevice's service futures aren't Send, so the link lives on its own thread.
     let handle = rt.handle().clone();
     let path = path.to_string();
+    let disk_image = unsafe { cstr(disk_image) }.map(PathBuf::from);
     let Ok(worker) = std::thread::Builder::new()
         .name("skydive-direct".into())
-        .spawn(move || handle.block_on(serve(host, path, note, rx)))
+        .spawn(move || handle.block_on(serve(host, path, disk_image, note, rx)))
     else {
         return std::ptr::null_mut();
     };

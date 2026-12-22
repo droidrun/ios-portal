@@ -41,6 +41,7 @@
 		7C040EC3B1A4D28E604DA706 /* ScreenFrames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6590A8825092D3BA594899E0 /* ScreenFrames.swift */; };
 		7FAA97FAEF7AEC289CE0F3B8 /* AutopilotIsland.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 054CA10F4ECE5842D3D2C3C0 /* AutopilotIsland.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CC7F688EB351804D20EE3671 /* PhonePairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FE7B7BCB16938A9074FDD00 /* PhonePairing.swift */; };
+		16FAC40E02046E5C2ABCB893 /* DiskImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA5CD89782B3DDC9B65FF82 /* DiskImage.swift */; };
 		82136CD6C8BBB0585A2A7164 /* DirectControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3346145098A64104639F5B31 /* DirectControl.swift */; };
 		82403AB013A0757ADA43196B /* AutopilotTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1975445284B9CF4D3E5C9531 /* AutopilotTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		85C205371FB0372BFB796403 /* ScreenBroadcast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D44683C33CD72EFD3BD5B0B /* ScreenBroadcast.swift */; };
@@ -139,6 +140,7 @@
 		2FF364AA640CD609BFC0B7AF /* SystemAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAction.swift; sourceTree = "<group>"; };
 		32D1A51FC6F608C36DD3C25A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		7FE7B7BCB16938A9074FDD00 /* PhonePairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePairing.swift; sourceTree = "<group>"; };
+		0CA5CD89782B3DDC9B65FF82 /* DiskImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskImage.swift; sourceTree = "<group>"; };
 		3346145098A64104639F5B31 /* DirectControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectControl.swift; sourceTree = "<group>"; };
 		33DC03D9DDA021089B58F8D9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		3B5F6D2B80F8FDF385A45A6A /* SkydiveController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkydiveController.swift; sourceTree = "<group>"; };
@@ -218,6 +220,7 @@
 				5C8DCDE58DB7CDE32C33479E /* Clock.swift */,
 				3346145098A64104639F5B31 /* DirectControl.swift */,
 				6F8844A0886DD0110D1BBE19 /* DirectSelfCheck.swift */,
+				0CA5CD89782B3DDC9B65FF82 /* DiskImage.swift */,
 				7FE7B7BCB16938A9074FDD00 /* PhonePairing.swift */,
 				5B0EEB288AC224C7A0ABA9BC /* HidKeys.swift */,
 				A5ADCF164456899D2F3E7364 /* Json.swift */,
@@ -608,6 +611,7 @@
 				02292A7C16E34C27148A43BD /* ContentView.swift in Sources */,
 				82136CD6C8BBB0585A2A7164 /* DirectControl.swift in Sources */,
 				528408D5E1645AFDB71A78AC /* DirectSelfCheck.swift in Sources */,
+				16FAC40E02046E5C2ABCB893 /* DiskImage.swift in Sources */,
 				CC7F688EB351804D20EE3671 /* PhonePairing.swift in Sources */,
 				AB319F2CCDF3AEF50E17ED50 /* HidKeys.swift in Sources */,
 				311921F693F21162108AE0A6 /* Json.swift in Sources */,
