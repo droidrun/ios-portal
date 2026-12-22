@@ -82,8 +82,8 @@ final class SkydiveController: ObservableObject {
     private let island = ReplyIsland()
     private let drawing = Drawing()
     private let window = DrawingWindow()
-    /// The screen as ChatGPT last saw it.
-    private var latest: RunnerClient.Frame?
+    /// The screen as ChatGPT saw it, kept only while it may draw.
+    private var recent = RecentFrames()
     /// Replies shown without being read aloud: like spoken ones, the same reply isn't repeated.
     private let shown = SpokenReplies()
     private var signInTask: Task<Void, Never>?
@@ -120,7 +120,7 @@ final class SkydiveController: ObservableObject {
         speakReplies = UserDefaults.standard.object(forKey: "speakReplies") as? Bool ?? true
         islandReplies = UserDefaults.standard.object(forKey: "islandReplies") as? Bool ?? true
         drawings = UserDefaults.standard.bool(forKey: "drawings")
-        drawing.capture = { [weak self] in self?.latest?.image }
+        drawing.capture = { [weak self] in self?.recent.at($0)?.image }
         ReplyIsland.endLeftovers()
         RunnerClient.adoptLaunchEnvironment()
         refreshAccount()
@@ -370,7 +370,7 @@ final class SkydiveController: ObservableObject {
         island.end()
         window.close()
         drawing.clear()
-        latest = nil
+        recent = RecentFrames()
         speaking = false
         peer?.close()
         peer = nil
@@ -437,11 +437,12 @@ final class SkydiveController: ObservableObject {
         if let sent, (sent.width, sent.height) != (frame.width, frame.height) {
             if let info = try? await client.info() { hands?.resize(width: info.width, height: info.height) }
             session?.windowChanged()
+            recent = RecentFrames()
             guard phase == .live, frame.captureNs > self.sent?.captureNs ?? .min else { return }
         }
         guard let peer, let pictures else { return }
         sent = (frame.width, frame.height, frame.captureNs, uptimeNs())
-        latest = frame
+        if draws { recent.add(frame) }
         peer.push(frame)
     }
 }

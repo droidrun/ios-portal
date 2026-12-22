@@ -16,24 +16,29 @@ final class Drawing: ObservableObject {
     @Published private(set) var marks: [Mark] = []
     private(set) var screen: CGImage?
     private(set) var size = CGSize.zero
-    /// The screen as it is now.
-    var capture: () -> CGImage? = { nil }
-    private var inputNs = Int64.min
+    /// The screen as it was at a time.
+    var capture: (Int64) -> CGImage? = { _ in nil }
+    private var screenNs = Int64.min
+    /// Marks planned within this of the picture behind them go on it too: later ones show the window itself,
+    /// over whatever it covers.
+    private static let sameScreenNs: Int64 = 3_000_000_000
 
-    /// `input` is when ChatGPT last touched the screen: the picture behind the marks is taken again after that.
-    func add(_ mark: Mark, on size: CGSize, after input: Int64) {
-        if marks.isEmpty || input != inputNs {
-            screen = capture()
-            inputNs = input
+    /// `planned` is when the picture the mark was planned on was taken, and `input` when ChatGPT last touched
+    /// the screen.
+    func add(_ mark: Mark, on size: CGSize, planned: Int64, input: Int64) {
+        if marks.isEmpty || (screenNs < input && planned >= input) || planned - screenNs > Self.sameScreenNs {
+            screen = capture(planned)
+            screenNs = planned
         }
         self.size = size
         var next = marks
         // Words written again, or over others, take their place.
         if case .text(let text, _, _, _, true) = mark {
-            let area = mark.area
+            let box = mark.area(on: size).boundingBox
             next.removeAll {
                 guard case .text(let old, _, _, _, true) = $0 else { return false }
-                return $0.area.intersects(area) && (old == text || $0.area.contains(CGPoint(x: area.boundingBox.midX, y: area.boundingBox.midY)))
+                let under = $0.area(on: size).boundingBox
+                return under.intersects(box) && (old == text || under.contains(CGPoint(x: box.midX, y: box.midY)))
             }
         }
         if next.count >= Self.most { next.removeFirst() }
@@ -42,8 +47,8 @@ final class Drawing: ObservableObject {
 
     /// Removes every mark the eraser passes over.
     func erase(_ points: [CGPoint], width: CGFloat) {
-        let path = Mark.line(points, .black, width: max(width, 12), outlined: false).area
-        marks.removeAll { $0.area.intersects(path) }
+        let path = Mark.line(points, .black, width: max(width, 12), outlined: false).area(on: size)
+        marks.removeAll { $0.area(on: size).intersects(path) }
     }
 
     func clear() {
@@ -79,18 +84,40 @@ final class Drawing: ObservableObject {
 }
 
 extension Drawing.Mark {
+    /// Words as they are shown: large enough to read in the window, and moved to fit on the screen.
+    struct Words {
+        let string: NSAttributedString
+        let box: CGRect
+        /// The note around the words, or the words alone.
+        let outer: CGRect
+        let corner: CGFloat
+
+        init(_ text: String, at: CGPoint, _ color: UIColor, size: CGFloat, bubble: Bool, on screen: CGSize) {
+            let size = max(size, screen.width * (bubble ? 0.055 : 0.04))
+            let pad = bubble ? size * 0.45 : 0
+            string = NSAttributedString(string: text, attributes: [
+                .font: UIFont.systemFont(ofSize: size, weight: .medium), .foregroundColor: bubble && color.isDark ? .white : color,
+            ])
+            let edge = pad + size * 0.2
+            let room = CGSize(width: screen.width - 2 * edge, height: .greatestFiniteMagnitude)
+            let fit = string.boundingRect(with: room, options: .usesLineFragmentOrigin, context: nil).size
+            let (width, height) = (ceil(fit.width), ceil(fit.height))
+            box = CGRect(x: max(edge, min(at.x, screen.width - width - edge)), y: max(edge, min(at.y, screen.height - height - edge)),
+                         width: width, height: height)
+            outer = box.insetBy(dx: -pad, dy: -pad)
+            corner = size * 0.5
+        }
+    }
+
     /// The part of the screen the mark covers.
-    var area: CGPath {
+    func area(on screen: CGSize) -> CGPath {
         switch self {
         case .line(_, _, let width, _):
             return path.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 1)
         case .box(_, let fill, _, let width):
             return fill == nil ? path.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 1) : path
-        case .text(let text, let at, _, let size, _):
-            let box = (text as NSString).boundingRect(
-                with: CGSize(width: 40 * size, height: .greatestFiniteMagnitude), options: .usesLineFragmentOrigin,
-                attributes: [.font: UIFont.systemFont(ofSize: size)], context: nil)
-            return CGPath(rect: CGRect(origin: at, size: box.size), transform: nil)
+        case .text(let text, let at, let color, let size, let bubble):
+            return CGPath(rect: Words(text, at: at, color, size: size, bubble: bubble, on: screen).outer, transform: nil)
         }
     }
 
@@ -108,6 +135,23 @@ extension Drawing.Mark {
         }
         return path
     }
+}
+
+/// The last few seconds of the screen, for finding what a drawing was planned on. Only the newest frame is
+/// always here: the others are `gapNs` apart, since each takes megabytes.
+struct RecentFrames {
+    private static let gapNs: Int64 = 400_000_000
+    private static let most = 12
+    private var frames: [RunnerClient.Frame] = []
+
+    mutating func add(_ frame: RunnerClient.Frame) {
+        if frames.count > 1, frames[frames.count - 1].captureNs - frames[frames.count - 2].captureNs < Self.gapNs { frames.removeLast() }
+        frames.append(frame)
+        if frames.count > Self.most { frames.removeFirst() }
+    }
+
+    /// The frame taken closest to `captureNs`.
+    func at(_ captureNs: Int64) -> RunnerClient.Frame? { frames.min { abs($0.captureNs - captureNs) < abs($1.captureNs - captureNs) } }
 }
 
 /// The drawing on its picture of the screen, as large as fits.
@@ -131,47 +175,38 @@ struct DrawingView: View {
     }
 
     private func paint(_ context: GraphicsContext, _ size: CGSize) {
-        let scale = min(size.width / drawing.size.width, size.height / drawing.size.height)
-        let whole = CGRect(x: (size.width - drawing.size.width * scale) / 2, y: (size.height - drawing.size.height * scale) / 2,
-                           width: drawing.size.width * scale, height: drawing.size.height * scale)
-        let fit = CGAffineTransform(translationX: whole.minX, y: whole.minY).scaledBy(x: scale, y: scale)
+        let screen = drawing.size
+        let scale = min(size.width / screen.width, size.height / screen.height)
+        // From here on in screen points.
         var context = context
+        context.translateBy(x: (size.width - screen.width * scale) / 2, y: (size.height - screen.height * scale) / 2)
+        context.scaleBy(x: scale, y: scale)
+        let whole = CGRect(origin: .zero, size: screen)
         context.clip(to: Path(whole))
-        if let screen = drawing.screen { context.draw(Image(decorative: screen, scale: 1), in: whole) }
+        if let picture = drawing.screen { context.draw(Image(decorative: picture, scale: 1), in: whole) }
         for mark in drawing.marks {
-            let path = Path(mark.path).applying(fit)
             switch mark {
-            case .line(_, let color, let width, let outlined): stroke(context, path, color, max(width * scale, outlined ? 2 : 1), outlined)
+            case .line(_, let color, let width, let outlined):
+                let shown = max(width, (outlined ? 2 : 1) / scale)
+                if outlined { stroke(context, mark.path, color.isLight ? .black.opacity(0.6) : .white.opacity(0.7), shown + 1.5 / scale) }
+                stroke(context, mark.path, Color(uiColor: color), shown)
             case .box(_, let fill, let edge, let width):
-                if let fill { context.fill(path, with: .color(Color(uiColor: fill))) }
-                if let edge { stroke(context, path, edge, max(width * scale, 1), false) }
+                if let fill { context.fill(Path(mark.path), with: .color(Color(uiColor: fill))) }
+                if let edge { stroke(context, mark.path, Color(uiColor: edge), max(width, 1 / scale)) }
             case .text(let text, let at, let color, let size, let bubble):
-                write(context, text, at.applying(fit), color, max(size * scale, bubble ? 11 : 9), bubble, whole)
+                let words = Drawing.Mark.Words(text, at: at, color, size: size, bubble: bubble, on: screen)
+                if bubble { context.fill(Path(roundedRect: words.outer, cornerRadius: words.corner), with: .color(.black.opacity(0.85))) }
+                context.withCGContext { cg in
+                    UIGraphicsPushContext(cg)
+                    words.string.draw(with: words.box, options: .usesLineFragmentOrigin, context: nil)
+                    UIGraphicsPopContext()
+                }
             }
         }
     }
 
-    private func stroke(_ context: GraphicsContext, _ path: Path, _ color: UIColor, _ width: CGFloat, _ outlined: Bool) {
-        if outlined {
-            let edge = color.isLight ? Color.black.opacity(0.6) : Color.white.opacity(0.7)
-            context.stroke(path, with: .color(edge), style: StrokeStyle(lineWidth: width + 1.5, lineCap: .round, lineJoin: .round))
-        }
-        context.stroke(path, with: .color(Color(uiColor: color)), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
-    }
-
-    private func write(_ context: GraphicsContext, _ text: String, _ at: CGPoint, _ color: UIColor, _ size: CGFloat, _ bubble: Bool, _ whole: CGRect) {
-        let ink = bubble && color.isDark ? .white : color
-        let words = context.resolve(Text(text).font(.system(size: size, weight: .medium)).foregroundStyle(Color(uiColor: ink)))
-        let pad: CGFloat = bubble ? 5 : 0
-        // Words near the right edge move left before they wrap.
-        let widest = words.measure(in: CGSize(width: whole.width - 2 * pad - 4, height: whole.height))
-        let x = max(whole.minX + pad + 2, min(at.x, whole.maxX - widest.width - pad - 2))
-        let y = max(whole.minY + pad + 2, min(at.y, whole.maxY - widest.height - pad - 2))
-        let box = CGRect(x: x, y: y, width: widest.width, height: widest.height)
-        if bubble {
-            context.fill(Path(roundedRect: box.insetBy(dx: -pad, dy: -pad), cornerRadius: 6), with: .color(.black.opacity(0.85)))
-        }
-        context.draw(words, in: box)
+    private func stroke(_ context: GraphicsContext, _ path: CGPath, _ color: Color, _ width: CGFloat) {
+        context.stroke(Path(path), with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
     }
 }
 

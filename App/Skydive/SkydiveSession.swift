@@ -618,7 +618,7 @@ final class SkydiveSession {
             // Words that belong to a drawing, such as those on a card. Alone they are only a reply.
             if let drawing, !drawing.marks.isEmpty, let p = picture ?? pictures.newest(), let at = point(c["at"], p) {
                 let color = Drawing.color(c.obj("style")?.str("color") ?? "") ?? .white
-                add(.text(text, at: at, color, size: 16 * scale(p), bubble: false))
+                add(.text(text, at: at, color, size: 16 * scale(p), bubble: false), p)
             }
             done(.succeeded)
         case "computer.annotations.clear", "computer.clear":
@@ -644,11 +644,11 @@ final class SkydiveSession {
             guard let p else { return .skipped }
             guard let from = point(c["from"], p), let to = point(c["to"], p) else { return .failed }
             if c.str("type") == "computer.line" {
-                add(.line([from, to], color ?? Self.pen, width: width(3, 1...64, p), outlined: false))
+                add(.line([from, to], color ?? Self.pen, width: width(3, 1...64, p), outlined: false), p)
             } else {
                 let fill = Drawing.color(style.str("fill"))
                 let rect = CGRect(x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y).standardized
-                add(.box(rect, fill: fill, edge: color ?? (fill == nil ? Self.pen : nil), width: width(3, 1...64, p)))
+                add(.box(rect, fill: fill, edge: color ?? (fill == nil ? Self.pen : nil), width: width(3, 1...64, p)), p)
             }
             return .succeeded
         }
@@ -663,11 +663,11 @@ final class SkydiveSession {
         if tool == "eraser" {
             drawing.erase(points, width: width(24, 4...96, p))
         } else if pen {
-            add(.line(points, color ?? Self.pen, width: width(4, 1...64, p), outlined: true))
+            add(.line(points, color ?? Self.pen, width: width(4, 1...64, p), outlined: true), p)
         } else {
             let text = c.str("text").trimmingCharacters(in: .whitespacesAndNewlines)
             if text.isEmpty || text.count > 8192 { return .failed }
-            add(.text(text, at: points[0], color ?? .white, size: width(24, 8...96, p), bubble: true))
+            add(.text(text, at: points[0], color ?? .white, size: width(24, 8...96, p), bubble: true), p)
             reply(text)
         }
         return .succeeded
@@ -675,8 +675,8 @@ final class SkydiveSession {
 
     private static let pen = Drawing.color("blue")!
 
-    private func add(_ mark: Drawing.Mark) {
-        drawing?.add(mark, on: CGSize(width: device.width, height: device.height), after: pictures.freshAfter)
+    private func add(_ mark: Drawing.Mark, _ p: Pictures.Picture) {
+        drawing?.add(mark, on: CGSize(width: device.width, height: device.height), planned: p.captureNs, input: pictures.freshAfter)
     }
 
     private func scale(_ p: Pictures.Picture) -> CGFloat { CGFloat(device.width) / CGFloat(p.width) }
