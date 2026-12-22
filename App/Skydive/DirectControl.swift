@@ -223,6 +223,8 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         } catch {
             throw Failure(errorDescription: "Couldn't load the developer disk image: \(error.localizedDescription).")
         }
+        // Stopped during the download: nothing would close a connection opened now.
+        try Task.checkCancellation()
         _ = try await connect(image: image.path)
     }
 

@@ -8,7 +8,7 @@ pub mod pair;
 use link::Link;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::net::IpAddr;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -16,8 +16,6 @@ use tokio::time::Instant;
 
 pub use link::RP_HOST;
 
-/// Long enough to load the disk image, which takes Apple's signature and an upload of about 20 MB.
-const OPEN_TIMEOUT: Duration = Duration::from_secs(60);
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
 const RETRY_MAX: Duration = Duration::from_secs(10);
 
@@ -80,7 +78,7 @@ impl SdSession {
     fn call(&self, job: Job) -> Result<(), Failed> {
         let tx = self.tx.as_ref().ok_or("closed")?;
         // Connecting may load the disk image, which takes longer than any other request.
-        let limit = if matches!(job, Job::Connect) { OPEN_TIMEOUT + Duration::from_secs(5) } else { CALL_TIMEOUT };
+        let limit = if matches!(job, Job::Connect) { link::OPEN_TIMEOUT * 2 + ddi::LOAD_TIMEOUT + Duration::from_secs(5) } else { CALL_TIMEOUT };
         let (reply, answer) = oneshot::channel();
         tx.send(Request { job, reply }).map_err(|_| "closed")?;
         self.rt.block_on(async {
@@ -110,7 +108,7 @@ async fn serve(host: IpAddr, rp_path: String, disk_image: Option<PathBuf>, note:
             }
             _ = async { match retry { Some((at, _)) => tokio::time::sleep_until(at).await, None => std::future::pending().await } } => {
                 let wait = retry.map_or(Duration::from_secs(1), |(_, w)| w);
-                match open(host, &rp_path, disk_image.as_deref()).await {
+                match Link::open(host, &rp_path, disk_image.as_deref()).await {
                     Ok(l) => { note("reconnected"); link = Some(l); retry = None; }
                     Err(e) => { note(&format!("reconnect failed: {e}")); retry = Some((Instant::now() + wait, (wait * 2).min(RETRY_MAX))); }
                 }
@@ -126,7 +124,7 @@ async fn serve(host: IpAddr, rp_path: String, disk_image: Option<PathBuf>, note:
             link = None;
         }
         if link.is_none() {
-            match open(host, &rp_path, disk_image.as_deref()).await {
+            match Link::open(host, &rp_path, disk_image.as_deref()).await {
                 Ok(l) => { link = Some(l); retry = None; }
                 Err(e) => {
                     let _ = reply.send(Err(e.into()));
@@ -162,11 +160,6 @@ async fn serve(host: IpAddr, rp_path: String, disk_image: Option<PathBuf>, note:
     }
 }
 
-async fn open(host: IpAddr, rp_path: &str, disk_image: Option<&Path>) -> Result<Link, String> {
-    tokio::time::timeout(OPEN_TIMEOUT, Link::open(host, rp_path, disk_image))
-        .await
-        .unwrap_or_else(|_| Err("timed out reaching the phone's services".into()))
-}
 
 unsafe fn cstr<'a>(p: *const c_char) -> Option<&'a str> {
     if p.is_null() { None } else { unsafe { CStr::from_ptr(p) }.to_str().ok() }

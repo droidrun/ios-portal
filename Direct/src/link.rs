@@ -3,6 +3,7 @@
 //! The app doesn't see the screen through here: a screenshot takes most of a second, and while the display
 //! service streams video iOS silences the microphone for every app. The probe takes screenshots to check its steps.
 
+use crate::ddi;
 use idevice::{
     ReadWrite, RsdService,
     core_device::{
@@ -24,6 +25,8 @@ use tokio::{net::TcpStream, sync::Notify, time::Instant};
 pub const RP_PORT: u16 = 49152;
 /// Name the pairing was made under.
 pub const RP_HOST: &str = "skydive";
+/// How long the phone's services get to answer, apart from loading the disk image.
+pub const OPEN_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// Set once the link stops working; the owner then opens a new one.
 #[derive(Default)]
@@ -101,14 +104,18 @@ pub struct Link {
 impl Link {
     /// `disk_image` is where the downloaded disk image is, loaded if the phone has none (`ddi::load`).
     pub async fn open(host: IpAddr, rp_path: &str, disk_image: Option<&Path>) -> Result<Self, String> {
-        let mut tunnel = Tunnel::open(host, rp_path).await?;
-        if !tunnel.handshake.services.contains_key(crate::ddi::INPUT_SERVICE) {
+        let late = |_| "timed out reaching the phone's services".to_string();
+        let mut by = Instant::now() + OPEN_TIMEOUT;
+        let mut tunnel = tokio::time::timeout_at(by, Tunnel::open(host, rp_path)).await.map_err(late)??;
+        if !tunnel.handshake.services.contains_key(ddi::INPUT_SERVICE) {
             let dir = disk_image.ok_or("the developer disk image isn't loaded")?;
-            crate::ddi::load(&mut tunnel, dir).await?;
+            tokio::time::timeout(ddi::LOAD_TIMEOUT, ddi::load(&mut tunnel, dir)).await.map_err(|_| "disk image: timed out")??;
+            by = Instant::now() + OPEN_TIMEOUT;
         }
         let (adapter, handshake) = (&mut tunnel.adapter, &mut tunnel.handshake);
-        let input = IndigoHidClient::connect_rsd(adapter, handshake)
+        let input = tokio::time::timeout_at(by, IndigoHidClient::connect_rsd(adapter, handshake))
             .await
+            .map_err(late)?
             .map_err(|e| format!("input service: {e:?}"))?;
         let dead = Arc::new(Dead::default());
         Ok(Self { tunnel, input, down: false, sent: 0, screen: None, clipboard: None, dead })

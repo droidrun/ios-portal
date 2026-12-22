@@ -15,6 +15,9 @@ use std::time::Duration;
 /// The service touches, keys and buttons go to. It comes with the disk image.
 pub const INPUT_SERVICE: &str = "com.apple.coredevice.hid.indigo";
 
+/// Loading takes Apple's signature and an upload of about 20 MB.
+pub const LOAD_TIMEOUT: Duration = Duration::from_secs(60);
+
 /// Loads the image in `dir`: from iOS 26.4 a cryptex, with `Image.dmg.cryptex_info` and `Image.dmg.root_hash`
 /// beside it, before that a personalized image. Then waits until the phone lists its services.
 pub async fn load(tunnel: &mut Tunnel, dir: &Path) -> Result<(), String> {
