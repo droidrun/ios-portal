@@ -173,8 +173,8 @@ away, as you would. Locking the phone isn't offered: it would end the session.
 ## Limits
 
 - There is no App Store build: the app is built from a Mac, and on iOS 18 to 26 also paired from one.
-- No drawing on screen: iOS can't draw over other apps, so the session doesn't offer it to ChatGPT, and
-  refuses the lines and boxes it sends anyway. Text it places on screen is read aloud instead.
+- iOS can't draw over other apps, so ChatGPT draws in a floating window, and only with **Let ChatGPT draw** on.
+  Otherwise the lines and boxes it sends are refused, and text it places on screen is read aloud.
 - The phone stays awake while a session runs. If you lock it yourself, ChatGPT sees a black screen until
   you unlock it.
 - Saying "stop talking" doesn't stop a reply that is being read: ChatGPT doesn't know its text is spoken.
