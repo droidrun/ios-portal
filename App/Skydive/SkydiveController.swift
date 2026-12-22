@@ -72,22 +72,18 @@ final class SkydiveController: ObservableObject {
         }
     }
 
-    /// Shows the session in a window over other apps. Until the user chooses, only where no Dynamic Island
-    /// shows the replies.
-    var windowReplies: Bool {
-        get { windowChoice ?? !ReplyIsland.available }
-        set {
-            windowChoice = newValue
-            UserDefaults.standard.set(newValue, forKey: "windowReplies")
-            guard running else { return }
-            if newValue { openWindow() } else { window.close() }
-        }
+    /// Lets ChatGPT draw, in a window that stays over other apps. Off unless the user turned it on. A session
+    /// tells ChatGPT once, when it starts.
+    @Published var drawings: Bool {
+        didSet { UserDefaults.standard.set(drawings, forKey: "drawings") }
     }
-    @Published private var windowChoice = UserDefaults.standard.object(forKey: "windowReplies") as? Bool
 
     private let account = ChatGptAccount.shared
     private let island = ReplyIsland()
-    private let window = ReplyWindow()
+    private let drawing = Drawing()
+    private let window = DrawingWindow()
+    /// The screen as ChatGPT last saw it.
+    private var latest: RunnerClient.Frame?
     /// Replies shown without being read aloud: like spoken ones, the same reply isn't repeated.
     private let shown = SpokenReplies()
     private var signInTask: Task<Void, Never>?
@@ -123,6 +119,8 @@ final class SkydiveController: ObservableObject {
         keepListening = UserDefaults.standard.object(forKey: "keepListening") as? Bool ?? true
         speakReplies = UserDefaults.standard.object(forKey: "speakReplies") as? Bool ?? true
         islandReplies = UserDefaults.standard.object(forKey: "islandReplies") as? Bool ?? true
+        drawings = UserDefaults.standard.bool(forKey: "drawings")
+        drawing.capture = { [weak self] in self?.latest?.image }
         ReplyIsland.endLeftovers()
         RunnerClient.adoptLaunchEnvironment()
         refreshAccount()
@@ -197,7 +195,7 @@ final class SkydiveController: ObservableObject {
         if islandReplies { island.start() }
         label = nil
         muted = false
-        if windowReplies { openWindow() }
+        if draws { window.open(drawing) }
         // In direct control the screen goes to ChatGPT as video, which iOS only gives an app while the
         // user shares the screen with it.
         if Control.direct {
@@ -222,9 +220,9 @@ final class SkydiveController: ObservableObject {
         lastConnect = task
     }
 
-    private func openWindow() { window.open(ReplyWindowView().environmentObject(self)) }
+    private var draws: Bool { drawings && DrawingWindow.available }
 
-    /// In the app the card shows what the window does.
+    /// The window is for other apps: here it would cover the card.
     func cameToFront() { window.hide() }
 
     /// Shows the Start Sharing sheet again, for a user who closed it.
@@ -315,10 +313,10 @@ final class SkydiveController: ObservableObject {
                 "(iOS \(UIDevice.current.systemVersion))"
             let answer: Signaling.Answer
             do {
-                answer = try await Signaling.open(accessToken: token.access, offerSdp: offer, effort: effort, userAgent: agent)
+                answer = try await Signaling.open(accessToken: token.access, offerSdp: offer, effort: effort, draws: draws, userAgent: agent)
             } catch let refused as Signaling.Refused where refused.unauthorized {
                 token = try await account.accessToken(force: true)
-                answer = try await Signaling.open(accessToken: token.access, offerSdp: offer, effort: effort, userAgent: agent)
+                answer = try await Signaling.open(accessToken: token.access, offerSdp: offer, effort: effort, draws: draws, userAgent: agent)
             }
             try still(mine)
             try await peer.answer(answer.sdp)
@@ -332,7 +330,8 @@ final class SkydiveController: ObservableObject {
                 self.finish(client.lostMessage, accessDenied: false)
             }
             self.hands = hands
-            let session = SkydiveSession(voice: true, sessionId: answer.sessionId, pictures: pictures, device: hands, link: self)
+            let session = SkydiveSession(voice: true, sessionId: answer.sessionId, pictures: pictures, device: hands, link: self,
+                                         drawing: draws ? drawing : nil)
             self.session = session
             session.start(nil)
             connectTask = nil
@@ -370,6 +369,8 @@ final class SkydiveController: ObservableObject {
         voice = nil
         island.end()
         window.close()
+        drawing.clear()
+        latest = nil
         speaking = false
         peer?.close()
         peer = nil
@@ -440,6 +441,7 @@ final class SkydiveController: ObservableObject {
         }
         guard let peer, let pictures else { return }
         sent = (frame.width, frame.height, frame.captureNs, uptimeNs())
+        latest = frame
         peer.push(frame)
     }
 }

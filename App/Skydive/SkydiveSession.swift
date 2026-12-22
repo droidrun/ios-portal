@@ -145,6 +145,8 @@ final class SkydiveSession {
     private let pictures: Pictures
     private let device: SkydiveDevice
     private let link: SkydiveLink
+    /// Where ChatGPT's drawings go. Without one they are refused.
+    private let drawing: Drawing?
     private let newId: () -> String
 
     private(set) var active = false
@@ -181,12 +183,13 @@ final class SkydiveSession {
     private var hasPointer: Bool { !pointerX.isNaN }
 
     init(voice: Bool, sessionId: String, pictures: Pictures, device: SkydiveDevice, link: SkydiveLink,
-         newId: @escaping () -> String = { UUID().uuidString.lowercased() }) {
+         drawing: Drawing? = nil, newId: @escaping () -> String = { UUID().uuidString.lowercased() }) {
         self.voice = voice
         self.sessionId = sessionId
         self.pictures = pictures
         self.device = device
         self.link = link
+        self.drawing = drawing
         self.newId = newId
     }
 
@@ -261,6 +264,7 @@ final class SkydiveSession {
     func windowChanged() {
         if closed { return }
         pictures.newGeneration()
+        drawing?.clear()
         interrupt("window changed")
     }
 
@@ -611,10 +615,83 @@ final class SkydiveSession {
             if text.isEmpty || text.count > 8192 { return done(.failed) }
             device.banner(text)
             reply(text)
+            // Words that belong to a drawing, such as those on a card. Alone they are only a reply.
+            if let drawing, !drawing.marks.isEmpty, let p = picture ?? pictures.newest(), let at = point(c["at"], p) {
+                let color = Drawing.color(c.obj("style")?.str("color") ?? "") ?? .white
+                add(.text(text, at: at, color, size: 16 * scale(p), bubble: false))
+            }
             done(.succeeded)
-        case "computer.annotations.clear", "computer.clear": done(.succeeded) // Nothing was drawn.
-        default: done(.failed) // The drawing commands too: nothing can be drawn over other apps on iOS.
+        case "computer.annotations.clear", "computer.clear":
+            drawing?.clear()
+            done(.succeeded)
+        case _ where Self.drawingTypes.contains(type): done(draw(c, picture ?? pictures.newest()))
+        default: done(.failed)
         }
+    }
+
+    // MARK: - Drawing
+
+    private func draw(_ c: JSON, _ p: Pictures.Picture?) -> Status {
+        guard let drawing else { return .failed }
+        let style = c.obj("style") ?? [:]
+        let tool = c.str("tool")
+        let color = [c.str("color"), style.str("color"), style.str("stroke")].lazy.compactMap(Drawing.color).first
+        let size = [c.num("size"), style.num("width"), style.num("stroke_width")].lazy.compactMap { $0 }.first { $0 > 0 }.map { CGFloat($0) }
+        func width(_ normal: CGFloat, _ range: ClosedRange<CGFloat>, _ p: Pictures.Picture) -> CGFloat {
+            min(max(size ?? normal, range.lowerBound), range.upperBound) * scale(p)
+        }
+        if c.str("type") != "computer.ink" {
+            guard let p else { return .skipped }
+            guard let from = point(c["from"], p), let to = point(c["to"], p) else { return .failed }
+            if c.str("type") == "computer.line" {
+                add(.line([from, to], color ?? Self.pen, width: width(3, 1...64, p), outlined: false))
+            } else {
+                let fill = Drawing.color(style.str("fill"))
+                let rect = CGRect(x: from.x, y: from.y, width: to.x - from.x, height: to.y - from.y).standardized
+                add(.box(rect, fill: fill, edge: color ?? (fill == nil ? Self.pen : nil), width: width(3, 1...64, p)))
+            }
+            return .succeeded
+        }
+        // These mark where a drawing begins and ends, and draw nothing. Refusing them makes ChatGPT draw it again.
+        if ["bg", "selection", "paste"].contains(tool) || ["on", "off"].contains(c.str("gesture")) { return .succeeded }
+        let pen = tool == "pen" || tool.wholeMatch(of: /pen[2-7]/) != nil
+        guard pen || tool == "text1" || tool == "eraser" else { return .failed }
+        guard let p else { return .skipped }
+        guard let raw = c.arr("points"), (1...4096).contains(raw.count) else { return .failed }
+        let points = raw.compactMap { point($0, p) }
+        guard points.count == raw.count else { return .failed }
+        if tool == "eraser" {
+            drawing.erase(points, width: width(24, 4...96, p))
+        } else if pen {
+            add(.line(points, color ?? Self.pen, width: width(4, 1...64, p), outlined: true))
+        } else {
+            let text = c.str("text").trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty || text.count > 8192 { return .failed }
+            add(.text(text, at: points[0], color ?? .white, size: width(24, 8...96, p), bubble: true))
+            reply(text)
+        }
+        return .succeeded
+    }
+
+    private static let pen = Drawing.color("blue")!
+
+    private func add(_ mark: Drawing.Mark) {
+        drawing?.add(mark, on: CGSize(width: device.width, height: device.height), after: pictures.freshAfter)
+    }
+
+    private func scale(_ p: Pictures.Picture) -> CGFloat { CGFloat(device.width) / CGFloat(p.width) }
+
+    /// A picture's point, as [x, y], "x,y" or x and y fields, on the screen.
+    private func point(_ value: Any?, _ p: Pictures.Picture) -> CGPoint? {
+        let pair: [Double?]
+        switch value {
+        case let o as JSON: pair = [o.num("x"), o.num("y")]
+        case let a as [Any]: pair = a.map { Json.number($0) }
+        case let s as String: pair = s.split(separator: ",").map { Double($0.trimmingCharacters(in: .whitespaces)) }
+        default: return nil
+        }
+        guard pair.count == 2, let x = pair[0], let y = pair[1], x.isFinite, y.isFinite else { return nil }
+        return CGPoint(x: CGFloat(toDeviceX(min(max(x, 0), Double(p.width - 1)), p)), y: CGFloat(toDeviceY(min(max(y, 0), Double(p.height - 1)), p)))
     }
 
     private func fresh(_ p: Pictures.Picture?) -> Bool {

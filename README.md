@@ -92,11 +92,11 @@ over the app in front. Turn it off with **Show replies in the Dynamic Island** i
 Screen only says that a session is running. The first time, iOS asks there whether to allow Live Activities
 from Autopilot: allow it to keep the replies in the island.
 
-**Show replies in a floating window** keeps a small Picture in Picture window over the app in front, with what
-ChatGPT last said. It is on from the start on an iPhone or iPad without a Dynamic Island, and off on the
-others. iOS opens it when a session leaves the app, and it closes when you come back or the session ends. Drag
-it out of the way, or off the side to hide it. ChatGPT sees the window too, so it can cover something ChatGPT
-needs.
+Turn on **Let ChatGPT draw** in the options and ChatGPT can circle, underline and write notes. iOS lets no app
+draw over another, so the drawing appears on a picture of your screen, in a Picture in Picture window over the
+app in front. iOS opens that window only as a session leaves the app, so it is there for the whole session,
+even before ChatGPT draws. It closes when you come back or the session ends. ChatGPT sees the window too, so it
+can cover something ChatGPT needs: drag it out of the way, or off the side to hide it.
 
 ## How it controls the phone
 

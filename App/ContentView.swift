@@ -93,7 +93,7 @@ struct SkydiveCard: View {
         .padding(16)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.border))
-        .background(ReplyWindowSource())
+        .background(DrawingWindowSource())
         .background(BroadcastPickerHost().frame(width: 1, height: 1).opacity(0.02).allowsHitTesting(false))
         .sheet(isPresented: $showingOptions) { OptionsSheet() }
     }
@@ -247,11 +247,11 @@ struct OptionsSheet: View {
                         Text("Each reply opens the Dynamic Island for a few seconds. The first time, iOS asks on the Lock Screen whether to allow Live Activities from Autopilot: this is what it is for.")
                     }
                 }
-                if ReplyWindow.available {
+                if DrawingWindow.available {
                     Section {
-                        Toggle("Show replies in a floating window", isOn: $skydive.windowReplies)
+                        Toggle("Let ChatGPT draw", isOn: $skydive.drawings).disabled(skydive.running)
                     } footer: {
-                        Text("A small window stays over the app in front and shows what ChatGPT last said. Drag it anywhere, or off the side to hide it. ChatGPT sees it too.")
+                        Text("An iPhone app can't draw over other apps, so ChatGPT draws on a picture of your screen in a floating window. iOS opens it when you leave Autopilot, and it stays until the session ends. ChatGPT sees it too.")
                     }
                 }
                 #if !targetEnvironment(simulator)
