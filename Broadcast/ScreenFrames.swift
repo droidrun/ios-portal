@@ -145,13 +145,14 @@ enum ScreenFrames {
         setsockopt(fd, SOL_SOCKET, option, &value, socklen_t(MemoryLayout<Int32>.size))
     }
 
-    /// A socket listening on a free loopback port, with the port, or nil.
+    /// A socket listening on a free loopback port, with the port, or nil. Several connections can wait, so that
+    /// a stranger's doesn't get the extension's refused.
     static func listen() -> (fd: Int32, port: UInt16)? {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
         var address = loopback(0)
         var size = socklen_t(MemoryLayout<sockaddr_in>.size)
-        guard with(&address, { bind(fd, $0, $1) }) == 0, Darwin.listen(fd, 1) == 0,
+        guard with(&address, { bind(fd, $0, $1) }) == 0, Darwin.listen(fd, 8) == 0,
               with(&address, { pointer, _ in getsockname(fd, pointer, &size) }) == 0 else {
             close(fd)
             return nil
