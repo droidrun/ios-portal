@@ -113,6 +113,11 @@ What to know:
 
 - The VPN is on only during a session, and shows the VPN icon. iOS runs one VPN at a time, so another VPN
   app is switched off while a session runs.
+- The services also refuse connections that come over cellular, and iOS counts the VPN as whatever network
+  the phone is on. So on cellular a session starts with a shortcut that turns Cellular Data off for a few
+  seconds, lets the app connect, and turns it back on: iOS lets no app switch it. You add the shortcut once,
+  and the app shows how the first time you start on cellular. The developer disk image has to be on the phone
+  by then, so start the first session on Wi-Fi, where no shortcut is needed.
 - Typing presses keys as a US hardware keyboard would, Option combinations included: English letters,
   digits, symbols, and accented letters such as é, ü, ñ and ç. Text in other scripts, and emoji, goes in
   from the clipboard instead: it replaces what you had copied, and iOS asks whether to allow the paste
@@ -187,9 +192,9 @@ away, as you would. Locking the phone isn't offered: it would end the session.
 xcodebuild test -project Autopilot.xcodeproj -scheme Autopilot -destination "platform=iOS Simulator,name=iPhone 17 Pro"
 ```
 
-The unit tests cover the session logic, key parsing, system actions, picture stamps, signaling, the direct
-backend's key map, and the frames of a shared screen. `cargo test --lib` in `Direct/` covers how finger
-paths are smoothed.
+The unit tests cover the session logic, starting on cellular, key parsing, system actions, picture stamps,
+signaling, the direct backend's key map, and the frames of a shared screen. `cargo test --lib` in `Direct/`
+covers how finger paths are smoothed.
 
 A debug build launched with `SKYDIVE_DIRECT_CHECK=1` checks direct control on the phone: it goes home, opens
 search, types and clears, opens the app switcher and Control Center, and notes how each step went and how

@@ -14,6 +14,11 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
         let errorDescription: String?
     }
 
+    /// The phone's services didn't take the connection.
+    private struct Refused: LocalizedError {
+        let errorDescription: String?
+    }
+
     /// The pairing file `PhonePairing` saves or scripts/pair.sh copies in. It gives control of this phone: never
     /// log or share it.
     static let pairingFile = URL.documentsDirectory.appending(path: "direct-pairing.plist")
@@ -29,6 +34,8 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     private var held: OpaquePointer?
     private var session: OpaquePointer? { lock.withLock { held } }
     private var opened = false
+    /// It connects without a network (`prepareOffline`).
+    private var offline = false
     /// Under `lock`: whether `held` is still being connected, and whether `close` was called.
     private var connecting = false
     private var closed = false
@@ -67,6 +74,12 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
     func info() async throws -> RunnerClient.Info {
         try await open()
         return RunnerClient.Info(width: points.width, height: points.height)
+    }
+
+    /// Brings the VPN up now, while there is still a network, and leaves it up.
+    func prepareOffline() async throws {
+        try await Loopback.start()
+        offline = true
     }
 
     func path(_ points: [[Double]]) async throws {
@@ -220,6 +233,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
 
     private func open() async throws {
         if opened { return }
+        if offline { return try await openOffline() }
         try await Loopback.start()
         // The disk image is downloaded only once the phone turns out to have none loaded.
         if try await connect(image: DiskImage.downloaded?.path) { return }
@@ -230,6 +244,23 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
             throw Failure(errorDescription: "Couldn't load the developer disk image: \(error.localizedDescription).")
         }
         _ = try await connect(image: image.path)
+    }
+
+    /// Loads no disk image: Apple signs each load, over the internet. The phone may still count as on the
+    /// network it just left, so a refused connection is tried again.
+    private func openOffline() async throws {
+        if !(await Loopback.isUp()) { try await Loopback.start() }
+        var tries = 0
+        while true {
+            tries += 1
+            do {
+                if try await connect(image: nil) { return }
+                throw Failure(errorDescription: "Join Wi-Fi and start a session there once: this iPhone has to load the developer disk image first.")
+            } catch let refused as Refused where tries < 3 {
+                Self.logger.notice("Trying again without a network: \(refused.localizedDescription, privacy: .public)")
+                try await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
     }
 
     /// Connects in a new session, which loads the disk image at `image` if the phone has none. False when the
@@ -276,7 +307,7 @@ final class DirectControl: ScreenControl, @unchecked Sendable {
                         return c.resume(throwing: Failure(errorDescription: "This iPhone didn't load the developer disk image. Try again, and check the internet connection if it keeps failing."))
                     }
                     let again = PhonePairing.available ? "Pair this iPhone again in Skydive options." : "Run scripts/pair.sh from your Mac again."
-                    c.resume(throwing: Failure(errorDescription: "Couldn't reach this iPhone's control services. \(again)"))
+                    c.resume(throwing: Refused(errorDescription: "Couldn't reach this iPhone's control services. \(again)"))
                 }
             }
         }
