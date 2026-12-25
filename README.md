@@ -77,6 +77,19 @@ turn the microphone off. A session ends after 30 minutes, when ChatGPT hangs up,
 Taps that ChatGPT plans on one picture of the screen, as on a keypad, run one after another. Anything else
 it asks for after an input waits until it has seen the screen again.
 
+### Start with your voice
+
+The app adds the action **Start Skydive**, which opens it and starts a session. "Hey Siri, start Autopilot"
+runs it, and so can the Action button. For a phrase of your own, such as "Hey Autopilot":
+
+1. In the Shortcuts app, make a shortcut with the action **Start Skydive**.
+2. In Settings > Accessibility > Vocal Shortcuts, add an action, choose that shortcut and record the phrase.
+
+iOS listens for the phrase on the device, since an app can't do that in the background. Say what you want done
+once the session listens. On a phone you still tap **Start Sharing** each time.
+
+### Replies
+
 English replies are spoken by [Phonon](https://huggingface.co/litert-community/phonon-31m-en) on the device,
 through MediaPipe. Its 87 MB model is downloaded once, never over cellular or in Low Data Mode; until it is
 there, the best installed system voice speaks. Replies in other languages are read by the system voice in
