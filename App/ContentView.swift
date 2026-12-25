@@ -32,6 +32,7 @@ struct SkydiveCard: View {
     #if !targetEnvironment(simulator)
     @EnvironmentObject private var pairing: PhonePairing
     #endif
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showingOptions = false
 
     var body: some View {
@@ -92,6 +93,7 @@ struct SkydiveCard: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.border))
         .background(BroadcastPickerHost().frame(width: 1, height: 1).opacity(0.02).allowsHitTesting(false))
         .sheet(isPresented: $showingOptions) { OptionsSheet() }
+        .onChange(of: skydive.startAsked && scenePhase == .active, initial: true) { _, start in if start { startAsked() } }
     }
 
     /// Pairing keeps the audio session for itself until it ends, so no session starts meanwhile.
@@ -126,6 +128,12 @@ struct SkydiveCard: View {
         if skydive.signingIn { return "Cancel" }
         if skydive.running { return "Stop" }
         return skydive.signedIn ? "Talk to ChatGPT" : "Sign in with ChatGPT"
+    }
+
+    private func startAsked() {
+        skydive.startAsked = false
+        showingOptions = false
+        if skydive.signedIn && !skydive.signingIn && !pairingActive { skydive.talk() }
     }
 
     private func act() {
@@ -252,6 +260,11 @@ struct OptionsSheet: View {
                     }
                 }
                 #endif
+                Section("Start with your voice") {
+                    Text("Say “Hey Siri, start Autopilot”. For a phrase of your own, such as “Hey Autopilot”, make a shortcut with the Start Skydive action in the Shortcuts app, then choose it in Settings → Accessibility → Vocal Shortcuts. Say what you want done once Autopilot listens.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.muted)
+                }
                 if skydive.signedIn {
                     Section {
                         Button("Sign out", role: .destructive) {

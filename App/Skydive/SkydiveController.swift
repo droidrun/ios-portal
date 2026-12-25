@@ -39,6 +39,8 @@ final class SkydiveController: ObservableObject {
     @Published private(set) var runner: RunnerState = .checking
     /// The phone is set up to be controlled through its own services.
     @Published private(set) var direct = false
+    /// `StartSkydive` ran, and the session starts once the app is in front.
+    @Published var startAsked = false
     @Published private(set) var muted = false
     @Published private(set) var label: String?
     /// A session is waiting for the user to start sharing the screen.
